@@ -13,7 +13,7 @@ Panduan untuk agen AI (Codex, Claude Code, dll.) yang bekerja di repo ini. Ranca
 - Setiap commit di `development`, termasuk merge = patch naik otomatis (0.0.1, 0.0.2, ...) lewat hook `.githooks/pre-commit` dan `post-merge` → `scripts/versi.cjs`.
 - `npm run versi -- rilis` = tes, minor naik (0.0.x → 0.1.0), merge `--no-ff` ke `main`, `development` disamakan, push. Coba dulu dengan `-- rilis --coba`.
 - Jangan membuat atau mengirim tag git; pemilik membuatnya sendiri di GitHub bila perlu.
-- Pekerjaan biasa, termasuk yang akan di-deploy, cukup di `development` (patch naik). Deploy boleh langsung dari `development`; jangan merge ke `main` hanya untuk deploy.
+- Pekerjaan biasa, termasuk yang akan di-deploy, cukup di `development` (patch naik). Deploy bisa dari `main` atau `development`; jangan merge ke `main` hanya untuk deploy.
 - Rilis ke `main` (minor naik) hanya untuk fitur yang betul-betul signifikan atau bila commit sudah banyak menumpuk; beri tahu pemilik.
 - Merge lewat VS Code atau GitHub tidak menaikkan minor. Rilis tidak men-deploy; deploy tetap atas izin pemilik.
 - Sekali per clone: `npm run versi -- pasang`. Jangan ubah versi manual.
