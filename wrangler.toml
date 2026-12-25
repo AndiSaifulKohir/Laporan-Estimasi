@@ -1,0 +1,17 @@
+name = "laporan-estimasi"
+main = "server/index.js"
+compatibility_date = "2025-06-01"
+workers_dev = false
+preview_urls = false
+
+# Hanya /estimate di app.asaiko.work. Rute ini didahulukan dari domain khusus Laporan-Proyek; alamat lain tetap ke sana.
+# Tanda * menempel supaya /estimate?utm_source=... juga cocok; rute tanpa * tidak cocok bila ada parameter.
+routes = [
+  { pattern = "app.asaiko.work/estimate*", zone_name = "asaiko.work" },
+]
+
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+run_worker_first = true
+html_handling = "none"

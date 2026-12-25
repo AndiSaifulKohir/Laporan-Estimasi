@@ -1,0 +1,4 @@
+#!/bin/sh
+# Naikkan patch versi (package.json + package-lock.json) pada setiap commit di branch development
+# (lihat scripts/versi.cjs).
+exec node scripts/versi.cjs pre-commit

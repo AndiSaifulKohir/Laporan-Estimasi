@@ -1,0 +1,3 @@
+#!/bin/sh
+# Merge ke development juga menaikkan patch; git tidak memanggil pre-commit untuk merge tanpa konflik.
+exec node scripts/versi.cjs post-merge

@@ -1,0 +1,15 @@
+node_modules
+dist/
+.wrangler/
+.dev.vars
+# Data proyek asli dan sumber AHSP tidak boleh masuk repo
+/data/*
+!/data/ahsp-cipta-karya.json
+!/data/ahsp-sda.json
+!/data/ahsp-bina-marga.json
+!/data/harga-sulsel-2026.json
+*.xlsx
+*.xls
+*.pdf
+*.rar
+*.zip
