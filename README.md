@@ -45,7 +45,7 @@ Buka http://localhost:8791/estimate/ (halaman depan) atau http://localhost:8791/
 - **Simpan ke berkas** mengunduh proyek sebagai `.json`; **Buka berkas** melanjutkannya, juga di komputer lain.
 
 ## Halaman app.asaiko.work/estimate
-Rilis ke `main` tidak memasang aplikasinya. Pemasangan dilakukan dari `main`, bersama pemilik:
+Commit atau rilis tidak memasang aplikasinya. Pemasangan dilakukan dari `development` (atau `main`), bersama pemilik. Perintahnya menolak bila ada perubahan yang belum di-commit atau belum dikirim ke GitHub:
 
 ```powershell
 npx wrangler login
@@ -74,7 +74,7 @@ npm run test:ui
 ```
 
 ## Versi
-Setiap commit di `development` menaikkan patch (0.0.1, 0.0.2, ...). Merge ke `main` menaikkan minor (0.1.0, 0.2.0, ...). Tag git tidak dibuat; bila perlu, buat sendiri di GitHub. Aktifkan sekali per clone:
+Setiap commit di `development` menaikkan patch (0.0.1, 0.0.2, ...). Merge ke `main` menaikkan minor (0.1.0, 0.2.0, ...), dan hanya dilakukan untuk pembaruan besar atau bila commit sudah banyak menumpuk. Tag git tidak dibuat; bila perlu, buat sendiri di GitHub. Aktifkan sekali per clone:
 
 ```powershell
 npm run versi -- pasang

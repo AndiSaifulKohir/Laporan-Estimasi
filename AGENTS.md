@@ -13,7 +13,8 @@ Panduan untuk agen AI (Codex, Claude Code, dll.) yang bekerja di repo ini. Ranca
 - Setiap commit di `development`, termasuk merge = patch naik otomatis (0.0.1, 0.0.2, ...) lewat hook `.githooks/pre-commit` dan `post-merge` → `scripts/versi.cjs`.
 - `npm run versi -- rilis` = tes, minor naik (0.0.x → 0.1.0), merge `--no-ff` ke `main`, `development` disamakan, push. Coba dulu dengan `-- rilis --coba`.
 - Jangan membuat atau mengirim tag git; pemilik membuatnya sendiri di GitHub bila perlu.
-- Perubahan kecil cukup di `development` (patch naik). Rilis ke `main` (minor naik) setelah ada fitur signifikan atau commit sudah menumpuk; tidak perlu menunggu permintaan, tetapi beri tahu pemilik.
+- Pekerjaan biasa, termasuk yang akan di-deploy, cukup di `development` (patch naik). Deploy boleh langsung dari `development`; jangan merge ke `main` hanya untuk deploy.
+- Rilis ke `main` (minor naik) hanya untuk fitur yang betul-betul signifikan atau bila commit sudah banyak menumpuk; beri tahu pemilik.
 - Merge lewat VS Code atau GitHub tidak menaikkan minor. Rilis tidak men-deploy; deploy tetap atas izin pemilik.
 - Sekali per clone: `npm run versi -- pasang`. Jangan ubah versi manual.
 
@@ -35,7 +36,7 @@ Panduan untuk agen AI (Codex, Claude Code, dll.) yang bekerja di repo ini. Ranca
 - `Buka Laporan-Estimasi.cmd` + `scripts/buka.js` — pembuka klik dua kali untuk Windows; `.cmd` wajib CRLF dan ASCII.
 - `src/tampilan/masukan.js` tombol masukan; tujuan email dan WhatsApp di `SALURAN`, disamakan dengan asaiko.work.
 - `public/index.html` + `src/halaman.js` halaman depan (teks di `tampilan/teks-halaman.js`, gambar dari `scripts/tangkapan.js`, proyek contoh rekaan); `public/app.html` aplikasinya. Klaim di halaman depan harus benar hari ini.
-- `server/index.js` Worker `app.asaiko.work/estimate`, juga dipakai server lokal; deploy dari `main` bersama pemilik.
+- `server/index.js` Worker `app.asaiko.work/estimate`, juga dipakai server lokal; deploy dari `development` atau `main` bersama pemilik (`scripts/periksa-deploy.js` menolak yang belum di-push).
 - `scripts/` build dan server lokal; `server/keamanan.js` header CSP (tanpa skrip atau gaya inline).
 - Catat perubahan di `docs/CHANGELOG.md` bagian "Belum dirilis".
 

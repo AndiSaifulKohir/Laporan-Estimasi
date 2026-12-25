@@ -1,6 +1,7 @@
 # Changelog
 
 ## Belum dirilis
+- Deploy bisa langsung dari `development`, asalkan bersih dan sudah di GitHub; tidak perlu merge ke `main`.
 
 ## 0.5.0 (2026-12-25)
 - **Kode sumber terbuka** di GitHub (AGPL-3.0). Tautannya ada di menu, bagian Cakupan, dan kaki halaman; masukan juga bisa ditulis di GitHub.

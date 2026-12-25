@@ -1,6 +1,6 @@
 {
   "name": "laporan-estimasi",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "private": true,
   "license": "AGPL-3.0-only",
   "author": "Andi Saiful Kohir",
@@ -10,7 +10,7 @@
     "test": "node --test \"tests/*.test.js\" \"tests/*.test.cjs\"",
     "dev": "node scripts/dev.js",
     "build": "node scripts/build.js",
-    "deploy": "node scripts/build.js && npx wrangler@4 deploy",
+    "deploy": "node scripts/periksa-deploy.js && node scripts/build.js && npx wrangler@4 deploy",
     "tangkapan": "node scripts/tangkapan.js",
     "test:ui": "node --test \"tests/ui/*.test.js\"",
     "buka": "node scripts/buka.js",
