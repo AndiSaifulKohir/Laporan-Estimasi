@@ -1,14 +1,13 @@
 /* © 2026 Andi Saiful Kohir. SPDX-License-Identifier: AGPL-3.0-only */
 // Item yang belum pasti ditanyakan singkat: mutu, cara, ukuran, dan sebagainya, sampai tinggal satu analisis.
 // Pertanyaannya dibaca dari nama analisis yang masih mungkin; jawaban hanya menyaring, tidak pernah menebak.
-import { kataKunci, METER, usulkan } from './daftar.js';
+import { kataKunci, itemStruktur, kekuatan, METER, unsur, usulkan } from './daftar.js';
 import { satuanSama } from './rab.js';
 import { rapikan } from './teks.js';
 
 const angka = (s) => Number(s.replace(',', '.'));
 const satu = (p, nilai = (m) => m[1]) => (s) => { const m = p.exec(s); return m ? [nilai(m)] : []; };
 const bila = (...d) => (s) => { const x = d.find(([p]) => p.test(s)); return x ? [x[1]] : []; };
-const unsur = (s) => [['telapak', /telapak|foot\s*plat/], ['sloof', /sloof/], ['kolom', /kolom/], ['balok', /(?<!ring\s?)balok/], ['ringbalk', /ring\s*bal[ko]/], ['pelat', /\b(slab|plat|pelat|dak)\b/], ['dinding', /shear\s*wall|\bdinding\b/], ['tangga', /tangga/]].filter(([, p]) => p.test(s)).map(([k]) => k);
 const ukuranDua = (s) => [...s.matchAll(/(\d+(?:[.,]\d+)?)\s*(?:cm)?\s*[x×/]\s*(\d+(?:[.,]\d+)?)(?:\s*(cm|mm))?/g)].map((m) => [angka(m[1]), angka(m[2])].sort((a, b) => a - b).join(' x '));
 
 /**
@@ -45,8 +44,11 @@ const IKUT = new Set('beton mutu tulangan bekisting galian bata bjtp bjts merah 
 const bersih = (s) => rapikan(s).replace(/\((?:lihat )?permen.*$/, '');
 const sifat = (padanan, a) => { padanan.sifat ??= new Map(); if (!padanan.sifat.has(a)) { const s = bersih(a.nama); padanan.sifat.set(a, Object.fromEntries(CIRI.map((c) => [c.kunci, c.nilai(s)]))); } return padanan.sifat.get(a); };
 
-/** Analisis yang masih mungkin untuk sebuah item, sebelum ada jawaban. `umum`: dikenali dari kata umumnya. */
-export function keluarga(padanan, item, judul = '') {
+/**
+ * Analisis yang masih mungkin untuk sebuah item, sebelum ada jawaban. `umum`: dikenali dari kata umumnya.
+ * @param unsurJudul unsur bangunan dari judul di atasnya, dipakai bila itemnya sendiri tidak menyebutnya
+ */
+export function keluarga(padanan, item, judul = '', unsurJudul = []) {
   const u = usulkan(padanan, item, judul, 400), kata = new Set([...kataKunci(item.uraian)].filter((k) => !/\d/.test(k))), s = bersih(item.uraian);
   const sesuai = (c) => c.satuanCocok !== false || (METER.test(rapikan(item.satuan)) && METER.test(rapikan(c.a.satuan)));
   const bongkar = kata.has('bongkar'), umum = u.beton ? UMUM[0] : !bongkar && UMUM.find((x) => kata.has(x.kata) && (!item.satuan || satuanSama(item.satuan, x.satuan)) && [...kata].every((k) => IKUT.has(k)) && !(x.kata === 'beton' && ['bekisting', 'tulangan'].some((k) => kata.has(k))) && !(x.kata === 'bata' && kata.has('ringan')));
@@ -59,14 +61,13 @@ export function keluarga(padanan, item, judul = '') {
     calon = (u.status === 'tidak' ? [] : dekat.includes(u.calon[0]) || dekat.length > 6 ? dekat : u.calon.slice(0, 6)).map((c) => c.a);
   }
   // Ciri yang sudah tertulis di item tidak ditanyakan lagi.
-  const tahu = {};
-  for (const c of CIRI) { const v = (c.item ?? c.nilai)(s); if (v.length && calon.some((a) => sifat(padanan, a)[c.kunci].some((x) => v.includes(x)))) tahu[c.kunci] = v; }
-  const mpa = usulkanMutu(s);
-  if (mpa) { const ada = [...new Set(calon.flatMap((a) => sifat(padanan, a).mutu))], bawah = Math.max(...ada.filter((n) => n <= mpa)), atas = Math.min(...ada.filter((n) => n >= mpa)), dekat = ada.filter((n) => n === bawah || n === atas); if (dekat.length) tahu.mutu = dekat; }
+  const tahu = {}, dariJudul = itemStruktur(item.uraian) && !/[pf]ondasi/.test(s); // "Bekisting pondasi" di bawah "Pedestal kolom" tetap ditanyakan
+  for (const c of CIRI) { const tulis = (c.item ?? c.nilai)(s), v = c.kunci === 'unsur' && !tulis.length && dariJudul ? unsurJudul : tulis; if (v.length && calon.some((a) => sifat(padanan, a)[c.kunci].some((x) => v.includes(x)))) tahu[c.kunci] = v; }
+  const mpa = kekuatan(s);
+  // Mutunya jarang persis ada di lampiran: yang tepat di bawah dan di atasnya ditawarkan. Bila tidak ada yang cukup kuat, semuanya tetap tampil.
+  if (mpa) { const ada = [...new Set(calon.flatMap((a) => sifat(padanan, a).mutu))], bawah = Math.max(...ada.filter((n) => n <= mpa)), atas = Math.min(...ada.filter((n) => n >= mpa)), dekat = ada.filter((n) => n === bawah || n === atas); if (Number.isFinite(atas)) tahu.mutu = dekat; else delete tahu.mutu; }
   return { calon: saring(padanan, calon, tahu), umum: umum?.kata ?? null, usulan: u, tahu };
 }
-/** K-250 adalah 0,083 × 250 = 20,75 MPa, di antara dua mutu lampiran: yang tepat di bawah dan di atasnya ditawarkan. */
-const usulkanMutu = (s) => { const k = /\bk\s*[-.]?\s*(\d{3})\b/.exec(s); return k ? Number(k[1]) * 0.083 : null; };
 
 function saring(padanan, calon, jawab) {
   return Object.entries(jawab).reduce((d, [k, v]) => { const sisa = d.filter((a) => sifat(padanan, a)[k].some((x) => [v].flat().includes(x))); return sisa.length ? sisa : d; }, calon);

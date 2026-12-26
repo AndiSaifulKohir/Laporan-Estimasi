@@ -1,11 +1,11 @@
 /* © 2026 Andi Saiful Kohir. SPDX-License-Identifier: AGPL-3.0-only */
 // Layar mencocokkan item dengan AHSP. Sesudah impor, hanya yang "Sesuai" dipasang otomatis dan bisa dilepas sekaligus;
 // sisanya ditanyakan satu per satu atau dipilih dari daftar.
-import { belumCocok, pilihanRab, siapkanPadanan, tandaItem, usulkan } from '../inti/daftar.js';
+import { belumCocok, pilihanBerlaku, pilihanRab, siapkanPadanan, tandaItem, usulkan } from '../inti/daftar.js';
 import { satuanSama } from '../inti/rab.js';
 import { $, el } from './elemen.js';
 import { bacaPilihan } from './simpanan.js';
-import { siapkanTanya } from './tanya.js';
+import { siapkanTanya, tulisLetak } from './tanya.js';
 import { jumlah, t } from './teks.js';
 
 const TAMPIL = 50, STATUS = ['cocok', 'pernah', 'ragu', 'tidak'];
@@ -15,12 +15,12 @@ export function siapkanCocok(S, rab) {
   let mode = 'tanya', saring = 'semua', tampil = TAMPIL, kelompok = [], pernah = new Map(); // pernah: pilihan pengguna sebelumnya untuk item yang sama
   const ingat = new Map(), dipilih = new Map(); // usulan per item, dan pilihan yang belum ditekan "Pakai"
   const pesan = (isi, salah = false) => { $('cocok-pesan').textContent = isi; $('cocok-pesan').classList.toggle('perlu', salah); };
-  const kunci = (k) => `${k.uraian}|${k.satuan}|${k.judul}`;
+  const kunci = (k) => k.kunci;
   const padanan = () => (S.padanan ??= siapkanPadanan(S.data));
   function usulan(k) {
     if (!ingat.has(kunci(k))) ingat.set(kunci(k), usulkan(padanan(), k, k.judul));
     const u = ingat.get(kunci(k)), a = S.peta.get(pernah.get(tandaItem(k)));
-    if (!a || a.ragu || (u.status === 'cocok' && u.calon[0].a === a)) return u;
+    if (!a || a.ragu || !pilihanBerlaku(k, a) || (u.status === 'cocok' && u.calon[0].a === a)) return u;
     return { status: 'pernah', calon: [{ a }, ...u.calon.filter((c) => c.a !== a)] };
   }
   function selesaikan(aksi, urutan = 0) {
@@ -35,7 +35,7 @@ export function siapkanCocok(S, rab) {
     const { calon, status } = usulan(k), kode = dipilih.has(kunci(k)) ? dipilih.get(kunci(k)) : status === 'tidak' ? '' : calon[0].a.kode, a = kode ? S.peta.get(kode) : null, n = k.id.length;
     const volume = k.volume.every((v) => v === null) ? '' : k.volume.map((v) => (v === null ? '–' : v.toLocaleString('id-ID', { maximumFractionDigits: 3 }))).join(' + '), label = k.uraian;
     return el('li', { class: `cocok-${status}`, 'data-item': k.id[0] },
-      el('div', { class: 'item' }, k.judul && el('small', {}, k.judul), el('strong', {}, k.uraian), el('span', {}, [volume, k.satuan || t('satuan-kosong')].filter(Boolean).join(' ')), n > 1 && el('span', { class: 'cap' }, t('item-sama', { n: jumlah(n) }))),
+      el('div', { class: 'item' }, k.letak.length > 0 && el('small', {}, tulisLetak(k)), el('strong', {}, k.uraian), el('span', {}, [volume, k.satuan || t('satuan-kosong')].filter(Boolean).join(' ')), n > 1 && el('span', { class: 'cap' }, t('item-sama', { n: jumlah(n) }))),
       el('div', { class: 'usulan' },
         el('span', { class: `status ${status}` }, t(`cocok-${status}`)),
         calon.length ? el('select', { 'aria-label': t('usulan-untuk', { nama: label }), onchange: (e) => { dipilih.set(kunci(k), e.target.value); gambarSatu(k, i); $('daftar-cocok').children[i].querySelector('select').focus(); } },
@@ -50,7 +50,7 @@ export function siapkanCocok(S, rab) {
   const massal = () => (saring === 'pernah' ? 'pernah' : 'cocok'); // pilihan lama hanya dipakai sekaligus dari daftarnya sendiri
   const terlihat = () => kelompok.filter((k) => saring === 'semua' || usulan(k).status === saring);
   function gambarSatu(k, i) { $('daftar-cocok').children[i].replaceWith(kartu(k, i)); }
-  /** Sekali sesudah impor: pasang yang sesuai sebagai satu langkah urungkan tersendiri. */
+  /** Sekali sesudah impor: pasang yang sesuai sebagai satu langkah urungkan tersendiri. Item yang membawa harga dari daftarnya ditanyakan, supaya harganya tidak hilang diam-diam. */
   function pasangOtomatis() {
     const baru = S.baruDiimpor;
     S.baruDiimpor = null;
@@ -58,7 +58,8 @@ export function siapkanCocok(S, rab) {
     antrean.lupakan();
     mode = 'tanya';
     pernah = new Map([...bacaPilihan(), ...pilihanRab(S.proyek.rab)]); // pilihan pengguna dulu yang berbeda tidak dilangkahi
-    const pilih = belumCocok(S.proyek.rab).map((k) => ({ k, id: k.id.filter((id) => baru.has(id)) })).filter((x) => x.id.length).map(({ k, id }) => ({ id, u: usulan(k) })).filter((x) => x.u.status === 'cocok').map(({ id, u }) => ({ id, a: u.calon[0].a }));
+    const berharga = new Set(S.proyek.rab.filter((b) => b.harga).map((b) => b.id));
+    const pilih = belumCocok(S.proyek.rab).map((k) => ({ k, id: k.id.filter((id) => baru.has(id) && !berharga.has(id)) })).filter((x) => x.id.length).map(({ k, id }) => ({ id, u: usulan(k) })).filter((x) => x.u.status === 'cocok').map(({ id, u }) => ({ id, a: u.calon[0].a }));
     if (pilih.length) rab.pakaiUntuk(pilih, true);
   }
   function gambarOtomatis() {

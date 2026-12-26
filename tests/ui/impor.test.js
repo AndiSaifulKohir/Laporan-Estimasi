@@ -35,6 +35,41 @@ const KEPALA = ['No', 'Uraian Pekerjaan', 'Satuan', 'Volume'], kartu = (h, nama)
 async function keDaftar(h) { await h.locator('.kartu-tanya').waitFor(); await h.locator('#cocok-mode').click(); await h.locator('#daftar-cocok li').first().waitFor(); }
 const teks = (h, id) => h.locator(id).innerText();
 
+test('jawaban bekisting kolom tidak terpasang dan tidak diusulkan untuk balok', async () => {
+  const { h, galat, tutup } = await buka();
+  const di = await berkas('daftar-unsur.xlsx', ['RAB', [KEPALA, ['A', 'PEKERJAAN STRUKTUR'], ['I', 'Kolom K1'], [1, 'Bekisting 2x pakai', 'm2', 10], ['II', 'Kolom K2'], [2, 'Bekisting 2x pakai', 'm2', 20], ['III', 'Balok B1'], [3, 'Bekisting 2x pakai', 'm2', 30]]]);
+  await h.locator('#rab-impor').click();
+  await h.locator('#impor-berkas').setInputFiles(di);
+  await h.locator('#impor-masuk').click();
+  await h.locator('.kartu-tanya').waitFor();
+  assert.match(await teks(h, '.kartu-tanya'), /Kolom K1; .*Kolom K2[^]*2 baris yang sama/);
+  await h.locator('[data-kode="2.2.1.3.3"]').click();
+  await h.locator('.kartu-tanya').getByText('Balok B1').waitFor();
+  assert.match(await teks(h, '#cocok-kemajuan'), /2 dari 3/);
+  assert.equal(await h.locator('[data-kode="2.2.1.3.3"]').count(), 0);
+  assert.equal(await h.locator('[data-kode="2.2.1.3.4"]').count(), 1);
+  assert.deepEqual(galat, []);
+  await tutup();
+});
+
+test('item yang membawa harga dari daftarnya tidak dipasangi AHSP otomatis', async () => {
+  const { h, galat, tutup } = await buka();
+  const di = await berkas('daftar-berharga.xlsx', ['RAB', [[...KEPALA, 'Harga Satuan'], ['A', 'PEKERJAAN DINDING'], [1, 'Acian dinding', 'm2', 40, 50000], [2, 'Acian dinding', 'm2', 10]]]);
+  await h.locator('#rab-impor').click();
+  await h.locator('#impor-berkas').setInputFiles(di);
+  await h.locator('#impor-jumlah').waitFor();
+  await h.locator('[data-kolom=harga]').selectOption('4');
+  await h.locator('#impor-masuk').click();
+  await keDaftar(h);
+  assert.match(await teks(h, '#cocok-kemajuan'), /1 dari 2/, 'yang tanpa harga saja');
+  assert.match(await kartu(h, 'Acian dinding').innerText(), /Sesuai/);
+  await h.locator('#cocok-ke-rab').click();
+  await h.locator('#lembar').waitFor();
+  assert.match(await teks(h, '#rekap'), /2\.000\.000/);
+  assert.deepEqual(galat, []);
+  await tutup();
+});
+
 test('impor .xlsx, pastikan AHSP, harga sendiri, cari lain, dan urungkan', async () => {
   const { h, galat, tutup } = await buka();
   const di = await berkas('daftar-contoh.xlsx', ['Sampul', [['Rumah contoh']]], ['RAB', [['DAFTAR'], KEPALA, ['A', 'PEKERJAAN DINDING'], [1, 'Acian dinding', 'm2', 40], [2, 'Acian dinding', 'm2', 2.5], [3, 'Galian tanah', 'm3', 12], [4, 'Acian dinding', 'm3', 1], [5, 'Taman hias zen', 'ls', 1], ['', 'Jumlah', '', '']]]);

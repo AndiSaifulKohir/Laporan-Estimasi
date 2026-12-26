@@ -5,8 +5,9 @@ import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { test } from 'node:test';
 import { bacaXlsx } from '../src/inti/bacaxlsx.js';
-import { bacaDaftar, belumCocok, pilihLembar, siapkanPadanan, tebakSusunan, usulkan } from '../src/inti/daftar.js';
+import { bacaDaftar, belumCocok, pilihanBerlaku, pilihLembar, siapkanPadanan, tebakSusunan, unsur, usulkan } from '../src/inti/daftar.js';
 import { itemBaru, judulBaru, pecahTempelan } from '../src/inti/rab.js';
+import { keluarga } from '../src/inti/tanya.js';
 import { buatXlsx } from '../src/inti/xlsx.js';
 
 const XLSX = createRequire(import.meta.url)('xlsx');
@@ -102,4 +103,46 @@ test('usulan: salah ketik, imbuhan, dan istilah lapangan', () => {
 test('item yang belum diputuskan digabung bila uraian, satuan, dan judulnya sama', () => {
   const rab = [judulBaru(1, 'Lantai 1'), itemBaru(2, { uraian: 'Acian', satuan: 'm2', volume: 5 }), itemBaru(3, { uraian: 'acian ', satuan: 'm2', volume: 7 }), itemBaru(4, { uraian: 'Pagar', sendiri: true }), itemBaru(5, { uraian: 'Beton', ahsp: '1' }), itemBaru(6), judulBaru(7, 'Lantai 2'), itemBaru(8, { uraian: 'Acian', satuan: 'm2' })];
   assert.deepEqual(belumCocok(rab).map((k) => [k.id, k.volume, k.judul]), [[[2, 3], [5, 7], 'Lantai 1'], [[8], [null], 'Lantai 2']]);
+});
+
+const KEPALA_TENDER = ['Uraian', 'Satuan', 'Volume', 'Harga Satuan'];
+const TENDER = [
+  KEPALA_TENDER, ['A. PEKERJAAN STRUKTUR', '', 1], ['Lantai 1', '', 1],
+  ['A. Kolom', '', 1], ['1. Kolom K1 (30 x 30)', '', 1], ['a. Bekisting 2x Pakai', 'm2', 24, 150000], ['b. Pembesian', '', 1], ['- Besi Polos D10', 'kg', 310, 17000], ['c. Beton', 'm3', 2.5, 1000000],
+  ['2. Kolom K2 (20 x 20)', '', 1], ['a. Bekisting 2x Pakai', 'm2', 11, 150000], ['b. Pembesian', '', 1], ['- Besi Polos D10', 'kg', 90, 17000],
+  ['B. Balok', '', 1], ['1. Balok B1 (20 x 30)', '', 1], ['a. Bekisting 2x Pakai', 'm2', 33, 160000], ['b. Pembesian', '', 1], ['- Besi Polos D10', '', 205, 17000],
+  ['B. PEKERJAAN LAIN', '', 1], ['Papan nama', '', 1, 400000], ['Mobilisasi', 'ls', 1, 900000], ['Total', '', '', ''], ['Dibuat oleh, Budi'],
+];
+test('judul tender yang bervolume 1 tetap judul, item yang lupa bersatuan tetap item', () => {
+  const s = tebakSusunan(TENDER), r = bacaDaftar(TENDER, { ...s, kolom: { ...s.kolom, harga: 3 } }), judul = r.baris.filter((b) => b.jenis === 'judul');
+  assert.deepEqual([r.item, r.judulBervolume], [9, 11]);
+  assert.deepEqual(r.baris.filter((b) => b.jenis === 'item' && !b.satuan).map((b) => b.uraian), ['- Besi Polos D10', 'Papan nama'], 'bervolume selain 1 atau berharga');
+  assert.deepEqual(judul.filter((b) => b.tingkat === 0).map((b) => b.uraian), ['A. PEKERJAAN STRUKTUR', 'B. PEKERJAAN LAIN'], 'huruf besar memuat "A. Kolom"');
+  // Polanya tidak ajek: terlalu sedikit, judul lain bervolume kosong, atau barisnya menutup daftar.
+  const item = (...b) => { const x = baca([KEPALA_TENDER, ...b]); return [x.item, x.judulBervolume]; }, isi = ['Acian', 'm2', 5], lupa = (n) => [`Lupa ${n}`, '', 1];
+  assert.deepEqual(item(lupa(1), isi, lupa(2), isi), [4, 0]);
+  assert.deepEqual(item(['PEKERJAAN DINDING'], lupa(1), isi, lupa(2), lupa(3), isi, ['PEKERJAAN LAIN'], isi), [6, 0]);
+  assert.deepEqual(item(isi, lupa(1), isi, lupa(2), lupa(3)), [5, 0]);
+});
+
+test('item struktur digabung per unsur bangunan, bukan per judul terdekat', () => {
+  const s = tebakSusunan(TENDER), rab = bacaDaftar(TENDER, s).baris.map((b, i) => ({ ...b, id: i + 1 })), k = belumCocok(rab), cari = (p) => k.filter((x) => p.test(x.uraian)).map((x) => [x.unsur.join(), x.id.length]);
+  assert.deepEqual(cari(/Bekisting/), [['kolom', 2], ['balok', 1]]);
+  assert.deepEqual(cari(/Besi/).slice(0, 1), [['kolom', 2]]);
+  const [kolom, balok] = k.filter((x) => /Bekisting/.test(x.uraian)).map((x) => keluarga(padanan, x, x.judul, x.unsur).calon.map((a) => a.nama));
+  assert.ok(kolom.length && kolom.every((n) => /kolom/i.test(n)), kolom.join());
+  assert.ok(balok.length && balok.every((n) => /balok/i.test(n)), balok.join());
+  assert.deepEqual(k.find((x) => /Bekisting/.test(x.uraian)).letak, ['1. Kolom K1 (30 x 30)', '2. Kolom K2 (20 x 20)']);
+  // Unsur di item menang atas judulnya, dan bekisting pondasi di bawah judul kolom tetap ditanyakan.
+  assert.ok(keluarga(padanan, { uraian: 'Bekisting balok', satuan: 'm2' }, 'Kolom K1', ['kolom']).calon.every((a) => /balok/i.test(a.nama)));
+  assert.ok(keluarga(padanan, { uraian: 'Bekisting pondasi', satuan: 'm2' }, 'Pedestal kolom', ['kolom']).calon.length > 1);
+  // Pilihan untuk kolom tidak diingat untuk balok; tulangan kolom dan balok memang satu analisis.
+  const a = (kode) => data.analisis.find((x) => x.kode === kode), [bk, bb] = k.filter((x) => /Bekisting/.test(x.uraian)), besi = { uraian: 'Besi polos D10', unsur: ['balok'] };
+  assert.deepEqual([pilihanBerlaku(bk, a('2.2.1.3.3')), pilihanBerlaku(bb, a('2.2.1.3.3')), pilihanBerlaku({ uraian: 'Bekisting', unsur: [] }, a('2.2.1.3.3')), pilihanBerlaku(besi, a('2.2.1.1.3'))], [true, false, false, true]);
+  assert.deepEqual(['Sloef S1', 'Poer Plat P1', 'Foot plat', 'Pembesian'].map((x) => unsur(x)[0]), ['sloof', undefined, 'telapak', undefined]);
+});
+
+test('tahap pekerjaan di judul tetap membedakan item yang tidak menyebutnya', () => {
+  const rab = [judulBaru(1, 'Saluran'), judulBaru(2, 'Galian', 1), itemBaru(3, { uraian: 'Tanah biasa', satuan: 'm3' }), judulBaru(4, 'Urugan', 1), itemBaru(5, { uraian: 'Tanah biasa', satuan: 'm3' })];
+  assert.deepEqual(belumCocok(rab).map((k) => [k.id, k.letak]), [[[3], ['Saluran › Galian']], [[5], ['Saluran › Urugan']]]);
 });

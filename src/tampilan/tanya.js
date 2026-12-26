@@ -5,7 +5,9 @@ import { bisaDijawab, keluarga, tanya, tulisNilai } from '../inti/tanya.js';
 import { $, el } from './elemen.js';
 import { jumlah, t } from './teks.js';
 
-const NAMA_MAKS = 12;
+const NAMA_MAKS = 12, LETAK_MAKS = 2;
+/** Judul tempat item ini berada; kelompok yang tersebar menyebut dua yang pertama dan jumlah sisanya. */
+export const tulisLetak = (k) => [k.letak.slice(0, LETAK_MAKS).join('; '), k.letak.length > LETAK_MAKS && t('letak-lain', { n: jumlah(k.letak.length - LETAK_MAKS) })].filter(Boolean).join(' ');
 
 /**
  * @param alat { padanan(), usulan(k), rab, selesaikan(aksi) } dari layar pencocokan
@@ -14,8 +16,8 @@ const NAMA_MAKS = 12;
 export function siapkanTanya(alat) {
   const keluargaItem = new Map(), jawab = new Map(), lain = new Set(); // per item: calon analisisnya, jawaban, dan yang minta usulan lain
   let lewat = [], dulu = null, isi = [];
-  const kunci = (k) => `${k.uraian}|${k.satuan}|${k.judul}`, wadah = $('cocok-tanya');
-  const kel = (k) => { if (!keluargaItem.has(kunci(k))) keluargaItem.set(kunci(k), keluarga(alat.padanan(), k, k.judul)); return keluargaItem.get(kunci(k)); };
+  const kunci = (k) => k.kunci, wadah = $('cocok-tanya');
+  const kel = (k) => { if (!keluargaItem.has(kunci(k))) keluargaItem.set(kunci(k), keluarga(alat.padanan(), k, k.judul, k.unsur)); return keluargaItem.get(kunci(k)); };
   const jwb = (k) => jawab.get(kunci(k)) ?? {};
   const tanda = (k) => { const f = kel(k); return f.umum ?? f.calon.map((a) => a.kode).join(); };
 
@@ -64,7 +66,7 @@ export function siapkanTanya(alat) {
     const volume = k.volume.filter((v) => v !== null).map((v) => v.toLocaleString('id-ID', { maximumFractionDigits: 3 })).join(' + ');
     wadah.replaceChildren(el('section', { class: 'kartu-tanya', 'data-item': k.id[0], 'aria-labelledby': 'tanya-item' },
       el('p', { class: 'sisa' }, isi.length > 1 ? t('tanya-sisa', { n: jumlah(isi.length - 1) }) : t('tanya-akhir')),
-      k.judul && el('small', {}, k.judul), el('h2', { id: 'tanya-item', tabindex: -1 }, k.uraian), el('p', {}, [volume, k.satuan || t('satuan-kosong')].filter(Boolean).join(' '), k.id.length > 1 && ` · ${t('item-sama', { n: jumlah(k.id.length) })}`),
+      k.letak.length > 0 && el('small', {}, tulisLetak(k)), el('h2', { id: 'tanya-item', tabindex: -1 }, k.uraian), el('p', {}, [volume, k.satuan || t('satuan-kosong')].filter(Boolean).join(' '), k.id.length > 1 && ` · ${t('item-sama', { n: jumlah(k.id.length) })}`),
       el('h3', {}, b.judul), b.isi,
       el('div', { class: 'deret-tombol' },
         el('button', { type: 'button', class: 'tombol', 'data-aksi': 'cari', onclick: () => alat.rab.cariUntuk(k.id, '#/cocokkan') }, t('cari-lain')),

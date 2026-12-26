@@ -46,10 +46,15 @@ export function tebakSusunan(baris) {
   return { kepala: t.kepala, kolom: { ...t.kolom, harga: -1 } };
 }
 
+/** Gaya nomor yang ditulis di depan uraian ("A. Kolom", "1. K1", "a. Bekisting", "- Besi"); null bila tidak bernomor. */
+const gayaDepan = (s) => { const m = /^(?:([a-z])[.)]|([A-Z]|[IVX]+|\d+(?:\.\d+)*)[.)]|[-•])\s*(?=\S)/.exec(s); return !m ? null : m[1] ? 'kecil' : m[2] ? gaya(m[2]) : 'garis'; };
+const JUDUL_BERVOLUME = 3; // paling sedikit sebanyak ini, supaya satu dua item yang lupa bersatuan tidak ikut menjadi judul
+
 /**
  * Baris tanpa satuan dan volume dibaca sebagai judul, kecuali nomornya bergaya sama dengan nomor item (satuannya lupa diisi).
+ * Daftar tender sering memberi volume 1 pada judulnya. Baris begitu dibaca sebagai judul hanya bila polanya ajek: judul yang volumenya kosong jarang, dan baris terakhirnya item.
  * @param baris larik sel (teks atau angka) satu sheet
- * @returns { baris RAB tanpa id, item, judul, dilewati: [teks], format }
+ * @returns { baris RAB tanpa id, item, judul, judulBervolume, dilewati: [teks], format }
  */
 export function bacaDaftar(baris, { kepala, kolom }) {
   const data = baris.slice(kepala + 1), sel = (b, k) => (kolom[k] < 0 || !terisi(b[kolom[k]]) ? '' : b[kolom[k]]), hasil = [], urutan = [], dilewati = [];
@@ -57,6 +62,13 @@ export function bacaDaftar(baris, { kepala, kolom }) {
   const angka = (s) => (typeof s === 'number' ? (s >= 0 && s < 1e12 ? bulat(s, 6) : null) : bacaAngka(String(s).replace(/^\s*-+\s*$/, ''), format));
   const nomor = (b) => String(sel(b, 'no')).trim(), berisi = (b) => terisi(sel(b, 'satuan')) || angka(sel(b, 'volume')) !== null;
   const angkaItem = data.some((b) => berisi(b) && gaya(nomor(b)) === 'angka'), namaSaja = kolom.satuan < 0 && kolom.volume < 0;
+  const bukanNama = (b) => !terisi(sel(b, 'uraian')) || JUMLAH.test(String(sel(b, 'uraian')).trim()), nama = data.filter((b) => !bukanNama(b));
+  const tubuh = nama.slice(nama.findIndex(berisi), nama.findLastIndex(berisi) + 1); // tanpa pembuka di atas dan tanda tangan di bawah
+  // Angka lain di barisnya, misalnya harga, berarti barisnya item yang lupa bersatuan.
+  const volumeSatu = (b) => !terisi(sel(b, 'satuan')) && angka(sel(b, 'volume')) === 1 && !(angkaItem && gaya(nomor(b)) === 'angka') && !b.some((s, c) => ![kolom.no, kolom.uraian, kolom.volume].includes(c) && terisi(s) && angka(s));
+  const satu = kolom.satuan < 0 ? [] : tubuh.filter(volumeSatu), kosong = tubuh.filter((b) => !berisi(b)).length;
+  const ajek = satu.length >= JUDUL_BERVOLUME && satu.length < tubuh.length && !volumeSatu(tubuh.at(-1)) && kosong * 5 <= satu.length;
+  let judulBervolume = 0;
   for (const b of data) {
     if (!b.some(terisi)) continue;
     const no = nomor(b), satuan = String(sel(b, 'satuan')).trim().slice(0, 40), volume = angka(sel(b, 'volume')), harga = angka(sel(b, 'harga')) || null, mentah = sel(b, 'uraian'), g = gaya(no);
@@ -64,11 +76,14 @@ export function bacaDaftar(baris, { kepala, kolom }) {
     if (!uraian && g === null && no.length > 3) uraian = no; // judul yang ditulis di kolom nomor
     if (!uraian || typeof mentah === 'number' || /^\d+$/.test(uraian) || JUMLAH.test(uraian) || (KEPALA.uraian.test(rapikan(uraian)) && /^sat/.test(rapikan(satuan)))) { dilewati.push(b.filter(terisi).join(' | ').slice(0, 200)); continue; }
     const lupaSatuan = g === 'angka' && angkaItem && uraian !== uraian.toUpperCase() && !/^pekerjaan\b/i.test(uraian);
-    if (satuan || volume !== null || lupaSatuan || (namaSaja && !['romawi', 'huruf'].includes(g))) { hasil.push(itemBaru(0, { uraian, satuan, volume, harga })); continue; }
-    if (!urutan.includes(g)) urutan.push(g);
-    hasil.push(judulBaru(0, uraian, Math.min(urutan.indexOf(g), TINGKAT_MAKS)));
+    const berjudul = ajek && volumeSatu(b);
+    if (berjudul) judulBervolume += 1;
+    else if (satuan || volume !== null || lupaSatuan || (namaSaja && !['romawi', 'huruf'].includes(g))) { hasil.push(itemBaru(0, { uraian, satuan, volume, harga })); continue; }
+    const depan = no ? null : gayaDepan(uraian), tanda = no ? g : depan && `${depan}${uraian === uraian.toUpperCase() ? ' besar' : ''}`; // "B. STRUKTUR" memuat "A. Kolom"
+    if (!urutan.includes(tanda)) urutan.push(tanda);
+    hasil.push(judulBaru(0, uraian, Math.min(urutan.indexOf(tanda), TINGKAT_MAKS)));
   }
-  return { baris: hasil, item: hasil.filter((b) => b.jenis === 'item').length, judul: hasil.filter((b) => b.jenis === 'judul').length, dilewati, format };
+  return { baris: hasil, item: hasil.filter((b) => b.jenis === 'item').length, judul: hasil.filter((b) => b.jenis === 'judul').length, judulBervolume, dilewati, format };
 }
 
 /** Sheet yang paling mungkin berisi daftar item: yang berkepala tabel dan berkolom volume didahulukan, baru jumlah itemnya. */
@@ -78,17 +93,58 @@ export function pilihLembar(lembar) {
   return { hasil, pilih: nilai.indexOf(Math.max(...nilai)) };
 }
 
-/** Item yang AHSP-nya belum diputuskan. Baris dengan uraian, satuan, dan judul yang sama digabung supaya cukup diputuskan sekali. */
+/** Unsur bangunan yang disebut dalam teks: "Kolom K1" berarti kolom. */
+export const unsur = (teks) => { const s = rapikan(teks); return [['telapak', /telapak|foot\s*plat/], ['sloof', /slo+e?f/], ['kolom', /kolom/], ['balok', /(?<!ring\s?)balok/], ['ringbalk', /ring\s*bal[ko]/], ['pelat', /(?<!po+e?r\s)\b(slab|plat|pelat|dak)\b/], ['dinding', /shear\s*wall|\bdinding\b/], ['tangga', /tangga/]].filter(([, p]) => p.test(s)).map(([k]) => k); };
+// Judul yang hanya menyebut tahap pekerjaannya ("b. Pembesian"); bagian bangunannya tertulis di judul di atasnya.
+const TAHAP = new Set(['beton', 'tulangan', 'bekisting', 'galian', 'urugan', 'mutu', 'struktur']), STRUKTUR = ['beton', 'tulangan', 'bekisting'];
+const hanyaTahap = (s) => [...kataKunci(s)].every((k) => TAHAP.has(k));
+/** Item struktur yang analisisnya bergantung pada unsur bangunan di judulnya. */
+export const itemStruktur = (uraian) => { const k = kataKunci(uraian); return STRUKTUR.some((x) => k.has(x)); };
+
+/** Bolehkah pilihan lama `a` ditawarkan lagi untuk kelompok ini? Bekisting kolom bukan pilihan lama untuk bekisting balok, walaupun uraiannya sama. */
+export function pilihanBerlaku({ uraian, unsur: dariJudul }, a) {
+  const milik = unsur(a.nama), item = unsur(uraian);
+  return !milik.length || !itemStruktur(uraian) || (item.length ? item : dariJudul).some((x) => milik.includes(x));
+}
+
+/** Judul yang memuat baris berikutnya: judul terdekat ditambah judul di atasnya, sampai bertemu unsur bangunannya. */
+function letakJudul(judul) {
+  const kini = judul.at(-1), jalur = [];
+  let t = kini?.tingkat, tahap = true;
+  for (const j of [...judul].reverse()) {
+    // Tingkat paling banyak tiga, jadi "b. Pembesian" bisa setingkat dengan "1. Kolom K1" yang memuatnya; "a. Bekisting" di antaranya dilewati.
+    const setara = tahap && j.tingkat === t;
+    if (j !== kini && !(j.tingkat < t) && !setara) continue;
+    if (j !== kini && setara && hanyaTahap(j.uraian)) continue;
+    t = j.tingkat;
+    tahap &&= hanyaTahap(j.uraian);
+    jalur.unshift(j.uraian);
+    if (unsur(j.uraian).length) return { jalur, unsur: unsur(j.uraian) };
+  }
+  // Tanpa unsur: cukup sampai judul pertama yang bukan tahap pekerjaan.
+  const n = jalur.findLastIndex((s) => !hanyaTahap(s));
+  return { jalur: jalur.slice(Math.max(n, 0)), unsur: [] };
+}
+
+/**
+ * Item yang AHSP-nya belum diputuskan. Baris dengan uraian, satuan, dan letak yang sama digabung supaya cukup diputuskan sekali.
+ * Beton, tulangan, dan bekisting digabung per unsur bangunan: bekisting kolom K1 dan K2 satu keputusan, bekisting balok keputusan lain.
+ * @returns [{ kunci, id, uraian, satuan, judul: judul terdekat, letak: [judul sampai unsurnya], unsur, volume }]
+ */
 export function belumCocok(rab) {
-  const kelompok = new Map();
-  let judul = null;
+  const kelompok = new Map(), judul = [];
+  let di = letakJudul(judul);
   for (const b of rab) {
-    if (b.jenis === 'judul') { judul = b; continue; }
+    if (b.jenis === 'judul') { judul.push(b); di = letakJudul(judul); continue; }
     if (b.ahsp || b.sendiri || !b.uraian) continue;
-    const k = [b.uraian, b.satuan, judul?.uraian].map(rapikan).join('|');
-    if (!kelompok.has(k)) kelompok.set(k, { id: [], uraian: b.uraian, satuan: b.satuan, judul: judul?.uraian || '', volume: [] });
-    kelompok.get(k).id.push(b.id);
-    kelompok.get(k).volume.push(b.hitung.length ? null : b.volume);
+    // Item yang menyebut tahapnya sendiri ("c. Cor beton") tidak memerlukan judul "b. Pembesian" di atasnya.
+    const bertahap = [...kataKunci(b.uraian)].some((k) => TAHAP.has(k)), inti = bertahap ? di.jalur.filter((s) => !hanyaTahap(s)) : di.jalur, letak = (inti.length ? inti : di.jalur).join(' › ');
+    const kunci = [b.uraian, b.satuan, di.unsur.length && itemStruktur(b.uraian) ? `#${di.unsur}` : letak].map(rapikan).join('|');
+    if (!kelompok.has(kunci)) kelompok.set(kunci, { kunci, id: [], uraian: b.uraian, satuan: b.satuan, judul: judul.at(-1)?.uraian || '', letak: [], unsur: di.unsur, volume: [] });
+    const k = kelompok.get(kunci);
+    if (letak && !k.letak.includes(letak)) k.letak.push(letak);
+    k.id.push(b.id);
+    k.volume.push(b.hitung.length ? null : b.volume);
   }
   return [...kelompok.values()];
 }
@@ -117,8 +173,11 @@ const SAMA = Object.entries({
 const PETA_SAMA = new Map(SAMA);
 const FRASA = [[/kayu lapis/g, 'tripleks'], [/langit\s*-\s*langit( \(plafon\))?/g, 'plafon'], [/\brk\b\.?/g, 'rangka'], [/\bty?pe\s+[a-z]{1,3}\W?\d*(\W?[a-z0-9])?\b(?=[\s,]|$)/g, ' '], [/step\s*nosing/g, 'stepnosing'], [/stainless\s*steel/g, 'stainless'], [/(calcium|calcy|calsi|kalsium)\s*(silica|silikat)?\s*board|serat semen\/grc/g, 'grc'], [/fire\s*(proof|rated|door)/g, 'tahan api'], [/wash\s*bak|kitchen sink|bak cuci piring/g, 'cucipiring'], [/jet (shower|washer)/g, 'jetwasher'], [/mono\s*blok|monoblock/g, ' '], [/spandek|metal menerus/g, 'metalmenerus'], [/aluminium strip|strip aluminium/g, 'aluminium spandrel'], [/kalsiplank/g, 'lisplang grc'], [/kunci(.*?)\bkm\b(\s*\/\s*wc)?/g, 'kunci$1kamar mandi'], [/\bu\s*-?\s*ditch|\bu\s*-?\s*(?=\d{2,3}\b)/g, ' uditch '], [/stop\s*kontak/g, 'stopkontak'], [/floor\s*drain/g, 'floordrain'], [/batu\s+bata/g, 'bata'], [/batu\s+kosong/g, 'anstamping'], [/kuda\s*-?\s*kuda/g, 'kudakuda'], [/ring\s*balk|ring\s*balok/g, 'ringbalk'], [/½|1\/2/g, ' setengah '], [/bata\s+beton/g, 'batako'], [/wire\s*mesh/g, 'wiremesh'], [/septi[ck]\s*tan[kg]k?/g, 'septictank'],
   [/water\s*-?\s*proofing/g, 'waterproofing'], [/closet|closed|kloset/g, 'kloset'], [/bawah (pondasi|lantai|plat)/g, ' '], [/\([^)]*permen[^)]*\([^)]*\)[^)]*\)|\([^)]*permen[^)]*\)/g, ' ']];
-/** Mutu beton: K-250 = 0,083 × 250 MPa, dibulatkan ke mutu yang ada di lampiran saat dibandingkan. */
-const kekuatan = (s) => { const k = /\bk\s*[-.]?\s*(\d{3})\b/.exec(s), f = /f'?c['’]?\s*=?\s*(\d+(?:[.,]\d+)?)/.exec(s) || /(\d+(?:[.,]\d+)?)\s*mpa/.exec(s); return k ? Number(k[1]) * 0.083 : f ? Number(f[1].replace(',', '.')) : null; };
+/** Mutu beton dalam MPa. Yang tertulis dalam MPa didahulukan: "K-300 (f'c 26,4 MPa)" berarti 26,4. Tanpa itu K-250 = 0,083 × 250. */
+export const kekuatan = (s) => {
+  const k = /\bk\s*[-.]?\s*(\d{3})\b/.exec(s), f = /(\d+(?:[.,]\d+)?)\s*mpa/.exec(s) || /f'?c'?\s*=?\s*(\d+(?:[.,]\d+)?)/.exec(s), mpa = f && Number(f[1].replace(',', '.'));
+  return mpa && (mpa < 100 || !k) ? mpa : k ? Number(k[1]) * 0.083 : null; // "f'c 300 kg/cm2" bukan MPa
+};
 /** Campuran semen dan pasir: "1 pc : 5 ps" dan "1SP : 5PP" menjadi "1:5" atau "1:2:3". */
 const campuran = (s) => { const m = /1\s*(?:sp|pc|semen)?\s*:\s*(\d+)\s*(?:pp|psr|ps|pb|pasir)?(?:\s*:\s*(\d+))?/.exec(s); return m ? `1:${m[1]}${m[2] ? `:${m[2]}` : ''}` : null; };
 const ukuran = (s) => [...s.matchAll(/(\d+(?:[.,]\d+)?)\s*(?:cm)?\s*[x×/]\s*(\d+(?:[.,]\d+)?)(?!\s*bata)/g)].map((m) => [m[1], m[2]].map((n) => Number(n.replace(',', '.'))).sort((a, b) => a - b).join('x'));

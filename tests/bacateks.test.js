@@ -51,6 +51,13 @@ test('jawaban menyaring sampai satu analisis, yang tertulis tidak ditanya lagi',
 test('mutu K menawarkan mutu lampiran tepat di bawah dan di atasnya', () => {
   for (const [k, mpa] of [[225, 18.675], [250, 20.75]]) { const m = keluarga(P, { uraian: `beton sloof K-${k}`, satuan: 'm3' }).tahu.mutu; assert.ok(m.length === 2 && Math.min(...m) <= mpa && Math.max(...m) >= mpa, m.join()); }
 });
+test('mutu yang tertulis dalam MPa menang atas mutu K', () => {
+  const mutu = (uraian) => keluarga(P, { uraian, satuan: 'm3' }).tahu.mutu?.slice().sort((a, b) => a - b);
+  for (const s of ["Beton kolom K-300 (f'c 26,4 MPa)", 'Beton mutu f’c = 26,4 MPa (K 300)', 'Beton (K-300) mutu fc = 26,4 Mpa', 'Beton 26,4 MPa']) assert.deepEqual(mutu(s), [25, 28], s);
+  assert.deepEqual(mutu("Beton f'c 25 MPa (K-300)"), [25]);
+  assert.deepEqual(mutu('Beton K-300'), [21, 25]);
+  assert.equal(mutu("Beton f'c 60 MPa"), undefined, 'tidak ada yang cukup kuat: semuanya tampil');
+});
 test('pipa menurut diameter menawarkan satuan m dan m aksen', () => {
   const k = keluarga(P, { uraian: 'pipa pvc 3"', satuan: 'm' }).calon.map((a) => a.kode);
   assert.ok(k.includes('6.4.1.8') && k.includes('9.1.1.2'), k.join());
