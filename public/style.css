@@ -310,7 +310,7 @@ td small { display: block; color: var(--text-muted); font-size: 0.76rem; line-he
 .rincian-volume th:nth-child(8) { width: 110px; }
 .rincian-volume th:nth-child(9) { width: 40px; }
 #rekap { max-width: 640px; margin-top: 32px; }
-#rekap input { width: 72px; height: 36px; padding: 0 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--background); text-align: right; }
+#rekap input[type="text"] { width: 72px; height: 36px; padding: 0 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--background); text-align: right; }
 #rekap .pengantar { font-size: 0.85rem; }
 
 #tabel-harga { min-width: 860px; margin-top: 12px; }
