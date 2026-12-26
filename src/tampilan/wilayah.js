@@ -2,7 +2,7 @@
 // Isian harga dasar yang sama di layar RAB dan layar Harga dasar: bilah pengisi, sel harga, usulan harga wilayah, dan asalnya.
 import { bacaHarga, JAM_AWAL, tanpaPpn } from '../inti/harga.js';
 import { hargaPerlu } from '../inti/rab.js';
-import { jadikanHarga, kenaPpn, siapkanWilayah, usulkanHarga, ZONA, ZONA_AWAL } from '../inti/wilayah.js';
+import { bedaSetelan, jadikanHarga, kenaPpn, siapkanWilayah, usulkanHarga, ZONA, ZONA_AWAL } from '../inti/wilayah.js';
 import { el } from './elemen.js';
 import { angka, jumlah, rupiah, t, tanggal } from './teks.js';
 
@@ -50,11 +50,11 @@ export function hargaBersumber(proyek) {
 /** Tandai harga sudah termasuk PPN atau tidak. */
 export const hargaBertanda = (proyek, kunci, ppn) => ({ ...proyek.harga, ...Object.fromEntries(kunci.map((k) => [k, { ...proyek.harga[k], ppn }])) });
 /** Harga dari usulan ke-i untuk satu harga dasar. */
-export const hargaUsulan = (proyek, h, i) => ({ ...proyek.harga, [h.kunci]: jadikanHarga(wilayah, h, usulan(h, proyek.jam).calon[i]) });
+export const hargaUsulan = (proyek, h, i) => ({ ...proyek.harga, [h.kunci]: jadikanHarga(wilayah, h, usulan(h, proyek.jam).calon[i], proyek.daftarPpn) });
 /** Semua harga kosong yang nama dan satuannya sama persis dengan daftar. */
 export function hargaPasti(proyek) {
   const isi = wilayah ? hargaPerlu(proyek).filter((h) => !h.data && usulan(h, proyek.jam).status === 'pasti') : [];
-  return { n: isi.length, harga: { ...proyek.harga, ...Object.fromEntries(isi.map((h) => [h.kunci, jadikanHarga(wilayah, h, usulan(h, proyek.jam).calon[0])])) }, sumber: wilayah?.sumber };
+  return { n: isi.length, harga: { ...proyek.harga, ...Object.fromEntries(isi.map((h) => [h.kunci, jadikanHarga(wilayah, h, usulan(h, proyek.jam).calon[0], proyek.daftarPpn)])) }, sumber: wilayah?.sumber };
 }
 
 /* Gambar. Kejadiannya ditangani di induk lewat atribut data-aksi dan data-k. */
@@ -63,6 +63,15 @@ export function hargaPasti(proyek) {
 const perJam = (h) => h.bagian === 'T' && /^(oj|jam)$/i.test(h.satuan);
 /** Isian jam kerja per hari, hanya bila ada upah per jam di proyek ini. */
 const isianJam = ({ jam }, layar) => el('p', {}, el('label', {}, `${t('jam-kerja')} `, el('input', { id: `${layar}-jam`, class: 'jam', type: 'text', inputmode: 'decimal', autocomplete: 'off', 'data-aksi': 'jam', value: angka(jam) })), ` ${t('jam-ket')}`, jam === JAM_AWAL ? '' : ` ${t('jam-beda', { n: angka(jam) })}`);
+
+/** Setelan proyek: apakah harga daftar wilayah sudah termasuk PPN. Harga yang tandanya berbeda disebutkan dan bisa disamakan. */
+export function setelanPpn(proyek, layar, perlu = hargaPerlu(proyek)) {
+  const beda = bedaSetelan(proyek, perlu).length;
+  return el('div', { class: 'setelan-ppn' },
+    el('label', { class: 'centang' }, el('input', { type: 'checkbox', id: `${layar}-daftar-ppn`, 'data-aksi': 'daftar-ppn', checked: proyek.daftarPpn }), ` ${t('daftar-ppn')}`),
+    el('small', {}, t(!proyek.daftarPpn ? 'daftar-ppn-tidak' : proyek.pajak > 0 ? 'daftar-ppn-ya' : 'daftar-ppn-nol')),
+    beda ? el('p', { class: 'beri-tahu perlu', id: `${layar}-beda-ppn` }, t('ppn-beda', { n: jumlah(beda) }), ' ', el('button', { type: 'button', class: 'tombol', 'data-aksi': 'samakan-ppn' }, t('ppn-samakan'))) : '');
+}
 
 /** Bilah di atas tabel: berapa yang kosong, isi sekaligus, lalu lengkapi sisanya. `layar` awalan id-nya. */
 export function susunBilah(proyek, layar, perlu = hargaPerlu(proyek)) {
@@ -73,8 +82,9 @@ export function susunBilah(proyek, layar, perlu = hargaPerlu(proyek)) {
       n ? el('button', { type: 'button', class: 'tombol utama', id: `${layar}-pasti`, 'data-aksi': 'harga-pasti' }, t('harga-pasti', { n: jumlah(n) })) : '',
       kosong > n ? el('button', { type: 'button', class: `tombol ${n ? '' : 'utama'}`, id: `${layar}-lengkapi`, 'data-aksi': 'harga-lengkapi' }, t(n ? 'harga-lengkapi' : 'harga-lengkapi-sisa', { n: jumlah(kosong - n) })) : ''),
     kosong && wilayah ? el('p', {}, `${wilayah.sumber}, `,
-      el('select', { 'data-aksi': 'zona', 'aria-label': t('wilayah-zona') }, ZONA.map((z) => el('option', { value: String(z), selected: z === zona }, t('zona', { n: z })))), ` ${t('wilayah-ingat')}`) : '',
+      el('select', { 'data-aksi': 'zona', 'aria-label': t('wilayah-zona') }, ZONA.map((z) => el('option', { value: String(z), selected: z === zona }, t('zona', { n: z })))), ` ${t(proyek.daftarPpn ? 'wilayah-ingat-ppn' : 'wilayah-ingat')}`) : '',
     perlu.some(perJam) ? isianJam(proyek, layar) : '',
+    layar === 'harga' && perlu.length ? setelanPpn(proyek, layar, perlu) : '',
     kosong && gagal ? el('p', { class: 'perlu' }, t('wilayah-gagal')) : '');
 }
 

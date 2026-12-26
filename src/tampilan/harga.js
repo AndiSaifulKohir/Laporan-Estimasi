@@ -31,8 +31,10 @@ export function siapkanHarga(S, catat, kabar, rab) {
     if (harga === S.proyek.harga) return;
     const galat = rab.ubahHarga(harga);
     gambar();
-    kabar(galat || berita, ...(berita ? [el('button', { type: 'button', class: 'tombol', onclick: () => { rab.urungkan(); gambar(); kabar(t('diurungkan')); } }, t('batal'))] : []));
+    kabar(galat || berita, ...(berita ? [tombolBatal()] : []));
   }
+  const tombolBatal = () => el('button', { type: 'button', class: 'tombol', onclick: () => { rab.urungkan(); gambar(); kabar(t('diurungkan')); } }, t('batal'));
+  function gantiPpn(ya) { const berita = rab.ubahPpnDaftar(ya); gambar(); kabar(berita, tombolBatal()); }
   const isian = () => [...isi.querySelectorAll('input')];
   function fokusKosong(dari = null) {
     const semua = isian(), i = semua.indexOf(dari), tujuan = [...semua.slice(i + 1), ...semua.slice(0, i + 1)].find((x) => !x.value);
@@ -66,6 +68,7 @@ export function siapkanHarga(S, catat, kabar, rab) {
     if (!s) return;
     const { aksi, kunci } = s.dataset, h = cariHarga(kunci);
     if (aksi === 'harga-pasti') { const r = hargaPasti(S.proyek); terapkan(r.harga, t('wilayah-dipakai', { n: jumlah(r.n), s: r.sumber })); }
+    else if (aksi === 'samakan-ppn') gantiPpn();
     else if (aksi === 'harga-lengkapi') fokusKosong();
     else if (aksi === 'pakai-usulan') { const kotak = s.closest('tr').querySelector('input'); terapkan(hargaUsulan(S.proyek, h, 0)); fokusKosong(kotak); }
     else if (aksi === 'hapus-harga') terapkan(hargaDiketik(S.proyek, h, ''), t('terhapus', { nama: h.nama }));
@@ -73,6 +76,7 @@ export function siapkanHarga(S, catat, kabar, rab) {
   $('hal-harga').addEventListener('change', (e) => {
     const { aksi, kunci, k } = e.target.dataset, h = cariHarga(kunci);
     if (aksi === 'ppn') terapkan(hargaBertanda(S.proyek, [kunci], e.target.checked));
+    else if (aksi === 'daftar-ppn') gantiPpn(e.target.checked);
     else if (aksi === 'zona') { gantiZona(Number(e.target.value)); gambar(); }
     else if (aksi === 'jam') { const { value } = e.target, berita = rab.ubahJam(value); gambar(); kabar(berita ?? t('jam-salah', { isi: value })); }
     else if (aksi === 'pilih-usulan' && e.target.value) terapkan(hargaUsulan(S.proyek, h, Number(e.target.value)));

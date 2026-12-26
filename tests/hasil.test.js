@@ -11,7 +11,7 @@ import { pathToFileURL } from 'node:url';
 import { susunHasil, susunSatu } from '../src/inti/hasil.js';
 import { kunciHarga } from '../src/inti/harga.js';
 import { proyekBaru, salinAhsp } from '../src/inti/proyek.js';
-import { barisHitung, hitungRab, itemBaru, judulBaru } from '../src/inti/rab.js';
+import { barisHitung, hargaPerlu, hitungRab, itemBaru, judulBaru } from '../src/inti/rab.js';
 import { buatXlsx, namaKolom } from '../src/inti/xlsx.js';
 
 const XLSX = (() => { try { return createRequire(import.meta.url)('xlsx'); } catch { return null; } })();
@@ -72,6 +72,13 @@ test('xlsx: rumus yang dihitung ulang sama dengan aplikasi', { skip: !(XLSX && a
     }
     assert.ok(n > 60, `hanya ${n} rumus`);
   } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('setelan PPN harga daftar tertulis di sheet Rekap', () => {
+  const ket = (daftarPpn, ppn) => { const p = contoh(), k = hargaPerlu(p).find((x) => x.bagian === 'B').kunci; p.daftarPpn = daftarPpn; p.harga[k] = { ...p.harga[k], sumber: 'Pergub Sulsel 10/2025', ppn }; return JSON.stringify(susunHasil(p, hitungRab(p))[0].baris); };
+  assert.match(ket(false, false), /dianggap belum termasuk PPN: dipakai utuh\. /);
+  assert.match(ket(true, true), /dianggap sudah termasuk PPN: PPN dikeluarkan dulu/);
+  assert.match(ket(false, true), /kecuali 1 harga yang ditandai berbeda/);
 });
 
 test('sheet AHSP mengikuti tabel Lampiran VI: kolom, bagian A sampai F, dan jumlah per bagian', () => {

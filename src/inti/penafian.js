@@ -8,7 +8,7 @@ const PASAL = [
   ['Tidak boleh diperjualbelikan', 'Berkas ini dan susunan templatnya tidak boleh dijual atau dibeli sebagai produk. Memakainya untuk penawaran, kontrak, dan pekerjaan dengan klien diperbolehkan.'],
   ['Alat bantu, bukan dokumen resmi', 'Aplikasi pembuat berkas ini bukan produk Kementerian Pekerjaan Umum atau pemerintah daerah, dan tidak diperiksa atau disahkan oleh mereka.'],
   ['Dokumen resmi yang berlaku', 'AHSP dan harga disalin dari PDF resmi dengan bantuan program, jadi bisa ada yang salah baca. Bila berbeda, ikuti surat edaran atau peraturan aslinya. Nomor halamannya tercantum supaya mudah dicocokkan.'],
-  ['Harga wilayah bukan harga pasar', 'Harga dari peraturan daerah adalah harga tertinggi, bukan harga toko. Harga itu dianggap belum termasuk PPN kecuali ditandai "Termasuk PPN"; pastikan sesuai dengan proyek Anda.'],
+  ['Harga wilayah bukan harga pasar', 'Harga dari peraturan daerah adalah harga tertinggi, bukan harga toko. Anggapan PPN untuk harga itu tertulis di rekap; pastikan sesuai dengan proyek Anda.'],
   ['Keputusan akhir di tangan pemakai', 'Pasangan AHSP, termasuk yang otomatis, adalah usulan. Periksa lingkup pekerjaan, satuan, volume, dan harga sebelum berkas dipakai untuk penawaran, kontrak, atau pembayaran.'],
   ['Tanpa jaminan', 'Berkas disediakan apa adanya. Sejauh diizinkan hukum, pembuat aplikasi tidak menanggung kerugian yang timbul dari pemakaian aplikasi atau berkas ini.'],
 ];

@@ -6,7 +6,7 @@ import { bandingkan, dariHarga, dariWilayah, terapkanGanti } from '../src/inti/g
 import { hitung } from '../src/inti/harga.js';
 import { bacaBerkas, buatBerkas, proyekBaru, salinAhsp } from '../src/inti/proyek.js';
 import { hargaPerlu, hitungRab, itemBaru } from '../src/inti/rab.js';
-import { bedaAnggapan, siapkanWilayah } from '../src/inti/wilayah.js';
+import { bedaSetelan, samakanPpn, siapkanWilayah } from '../src/inti/wilayah.js';
 
 const wilayah = siapkanWilayah(JSON.parse(readFileSync(new URL('../data/harga-sulsel-2026.json', import.meta.url))));
 const KODE = 'x', h = (nama, satuan, harga, lain) => ({ nama, satuan, harga, sumber: 'Toko', tanggal: '', wilayah: '', ...lain });
@@ -48,9 +48,17 @@ test('ganti zona: yang meragukan tidak dicentang; pilihan pengguna diikuti ke zo
   assert.ok(dua.pilih && /Zona 2/.test(dua.calon[0].wilayah), JSON.stringify(dua.calon[0]));
 });
 
-test('hanya harga daftar wilayah bertanda PPN yang ditawarkan untuk dipakai utuh', () => {
-  const p = contoh({ 'pekerja|oh': h('Pekerja', 'OH', 1, { sumber: 'Pergub Sulsel 10/2025' }), 'semen portland|kg': h('Semen Portland', 'kg', 1110, { sumber: 'Pergub Sulsel 10/2025', ppn: true }), 'pasir ajaib|m3': h('Pasir ajaib', 'm3', 1, { ppn: true }) });
-  assert.deepEqual(bedaAnggapan(hargaPerlu(p)).map((x) => x.nama), ['Semen Portland']);
-  p.harga['semen portland|kg'].ppn = undefined;
-  assert.deepEqual(bedaAnggapan(hargaPerlu(p)), [], 'berkas tanpa tanda memang dipakai utuh');
+test('setelan PPN harga daftar: semua harga daftar ikut, ketikan, pemasok, dan upah tidak', () => {
+  const daftar = { sumber: 'Pergub Sulsel 10/2025' }, p = contoh({ 'pekerja|oh': h('Pekerja', 'OH', 1, daftar), 'semen portland|kg': h('Semen Portland', 'kg', 1110, { ...daftar, ppn: true }), 'pasir ajaib|m3': h('Pasir ajaib', 'm3', 1, { ppn: true }), 'cat|kg': h('Cat', 'kg', 1, daftar), 'mandor|oh': h('Mandor', 'OH', 1, daftar), 'paku|kg': h('Paku', 'kg', 1, { ...daftar, ketik: true }) });
+  assert.equal(p.daftarPpn, false);
+  assert.deepEqual(bedaSetelan(p, hargaPerlu(p)).map((x) => x.nama), ['Semen Portland'], 'harga proyek lama tidak berubah diam-diam');
+  const tanda = (ya, lama) => Object.values(samakanPpn(p.harga, hargaPerlu(p), ya, lama)).map((d) => d.ppn);
+  assert.deepEqual(tanda(true), [undefined, true, true, true, undefined, undefined], 'harga daftar yang tidak dipakai juga ikut');
+  assert.deepEqual(tanda(false), [undefined, false, true, false, undefined, undefined]);
+  assert.deepEqual(tanda(false, { ...p.harga, 'cat|kg': undefined }), [undefined, true, true, false, undefined, undefined], 'hanya yang baru masuk');
+  assert.equal(samakanPpn(p.harga, hargaPerlu(p), false, p.harga), p.harga);
+  const b = buatBerkas({ ...p, daftarPpn: true }, '2026-12-25T00:00:00Z'), { daftarPpn: _, ...enam } = b;
+  assert.equal(bacaBerkas(b).proyek.daftarPpn, true);
+  assert.equal(bacaBerkas({ ...enam, versi: 6 }).proyek.daftarPpn, false);
+  assert.throws(() => bacaBerkas({ ...b, daftarPpn: 'ya' }), /berkas-rusak/);
 });

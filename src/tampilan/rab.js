@@ -16,8 +16,8 @@ import { $, el, samakan, unduh } from './elemen.js';
 import { infoBerkas } from './info.js';
 import { siapkanImpor } from './impor.js';
 import { angka, jumlah, rupiah, t } from './teks.js';
-import { bedaAnggapan, WILAYAH_TERMASUK_PPN } from '../inti/wilayah.js';
-import { gantiZona, hargaBersumber, hargaBertanda, hargaDiketik, hargaPasti, hargaUsulan, muatWilayah, selAsal, selHarga, susunBilah } from './wilayah.js';
+import { samakanPpn } from '../inti/wilayah.js';
+import { gantiZona, hargaBersumber, hargaBertanda, hargaDiketik, hargaPasti, hargaUsulan, muatWilayah, selAsal, selHarga, setelanPpn, susunBilah } from './wilayah.js';
 
 const LANGKAH_URUNG = 100, BARIS_MAKS = 3000, HITUNG_MAKS = 500, KOLOM = ['uraian', 'satuan', 'volume', 'harga'];
 const TIPE_XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
@@ -30,7 +30,7 @@ export function siapkanRab(S, catat, terunduh) {
 
   /* Perubahan */
   // Satu riwayat untuk baris RAB dan harga dasar; objek harga selalu diganti, jadi cukup diingat.
-  const potret = () => ({ rab: structuredClone(rab()), harga: S.proyek.harga, jam: S.proyek.jam });
+  const potret = () => ({ rab: structuredClone(rab()), harga: S.proyek.harga, jam: S.proyek.jam, daftarPpn: S.proyek.daftarPpn });
   function ubah(fn, berita = '', bisaBatal = false) {
     const lama = potret();
     if (fn() === false) return false;
@@ -42,10 +42,16 @@ export function siapkanRab(S, catat, terunduh) {
     pesan(galat || berita, Boolean(galat), bisaBatal && !galat);
     return true;
   }
-  /** @returns pesan galat bila browser menolak menyimpan */
+  /** Harga daftar wilayah yang baru masuk, juga dari berkas atau tempelan, mengikuti setelan PPN proyek. @returns pesan galat bila browser menolak menyimpan */
   function ubahHarga(harga, berita = '', jam = S.proyek.jam) {
-    ubah(() => { Object.assign(S.proyek, { harga, jam }); }, berita, Boolean(berita));
+    ubah(() => { Object.assign(S.proyek, { harga: samakanPpn(harga, hargaPerlu(S.proyek), S.proyek.daftarPpn, S.proyek.harga), jam }); }, berita, Boolean(berita));
     return $('rab-pesan').classList.contains('perlu') ? $('rab-pesan').textContent : '';
+  }
+  /** Ubah setelan PPN harga daftar dan samakan semua harga daftar dengannya. @returns berita */
+  function ubahPpnDaftar(daftarPpn = S.proyek.daftarPpn) {
+    const berita = t(daftarPpn ? 'daftar-ppn-kini-ya' : 'daftar-ppn-kini-tidak');
+    ubah(() => { Object.assign(S.proyek, { daftarPpn, harga: samakanPpn(S.proyek.harga, hargaPerlu(S.proyek), daftarPpn) }); }, berita, true);
+    return $('rab-pesan').classList.contains('perlu') ? $('rab-pesan').textContent : berita;
   }
   /** Jam kerja per hari: upah per jam yang berasal dari upah harian ikut dihitung ulang. @returns berita; null bila angkanya tidak sah */
   function ubahJam(isi) {
@@ -347,16 +353,16 @@ export function siapkanRab(S, catat, terunduh) {
     el('tbody', {}, hasil.baris.map((b) => (b.jenis !== 'item' ? barisRab(b) : b.id === rinci ? [barisRab(b), barisRinci(b)] : b.id === rinciHarga ? [barisRab(b), barisRinciHarga(b)] : barisRab(b))))));
 
   function gambarRekap() {
-    const utama = hasil.baris.filter((b) => b.jenis === 'judul' && b.tingkat === 0), manual = hasil.baris.filter((b) => b.sendiri && !b.ahsp).length, cocokkan = belumCocok(rab()).reduce((n, k) => n + k.id.length, 0), kena = hargaPerlu(S.proyek).filter((h) => h.data?.ppn).length, beda = S.proyek.pajak > 0 ? bedaAnggapan(hargaPerlu(S.proyek)).length : 0;
+    const utama = hasil.baris.filter((b) => b.jenis === 'judul' && b.tingkat === 0), manual = hasil.baris.filter((b) => b.sendiri && !b.ahsp).length, cocokkan = belumCocok(rab()).reduce((n, k) => n + k.id.length, 0), kena = hargaPerlu(S.proyek).filter((h) => h.data?.ppn).length;
     const satu = (nama, nilai, kelas) => el('div', { class: kelas }, el('dt', {}, nama), el('dd', {}, nilai));
     samakan($('rekap'), el('div', {}, el('h2', {}, t('rekap')), el('dl', { class: 'jumlahan' },
       utama.map((b) => satu(`${b.no}. ${b.uraian || t('tanpa-uraian')}`, rupiah(b.jumlah))), satu(t('jumlah-tanpa-ppn'), rupiah(hasil.total)),
       satu([t('ppn'), ' ', el('input', { id: 'pajak', type: 'text', inputmode: 'decimal', 'aria-label': t('ppn-label'), value: angka(S.proyek.pajak), autocomplete: 'off' }), ' %'], rupiah(hasil.ppn)),
       satu(t('total-ppn'), `Rp ${rupiah(hasil.akhir)}`, 'total')),
     el('p', { class: 'pengantar' }, t('ppn-ket')),
+    setelanPpn(S.proyek, 'rekap'),
     hasil.belum ? el('p', { class: 'beri-tahu perlu', id: 'belum' }, t('belum-lengkap', { n: jumlah(hasil.belum) })) : '',
     kena ? el('p', { class: 'pengantar', id: 'ppn-keluar' }, t(S.proyek.pajak > 0 ? 'ppn-keluar' : 'ppn-nol', { n: jumlah(kena) })) : '',
-    beda ? el('p', { class: 'beri-tahu perlu', id: 'beda-ppn' }, t(WILAYAH_TERMASUK_PPN ? 'pajak-ganda' : 'ppn-lama', { n: jumlah(beda) }), ' ', el('button', { type: 'button', class: 'tombol', 'data-aksi': 'samakan-ppn' }, t(WILAYAH_TERMASUK_PPN ? 'keluarkan-ppn' : 'pakai-utuh'))) : '',
     cocokkan ? el('p', { class: 'deret-tombol' }, el('a', { class: 'tombol utama', id: 'ke-cocokkan', href: '#/cocokkan' }, t('ke-cocokkan', { n: jumlah(cocokkan) }))) : '',
     manual ? el('p', { class: 'beri-tahu' }, t('manual', { n: jumlah(manual) }), S.proyek.pajak > 0 ? ` ${t('manual-ppn')}` : '') : ''));
   }
@@ -458,8 +464,9 @@ export function siapkanRab(S, catat, terunduh) {
     gambarAlat();
   });
   for (const [k, fn] of Object.entries(AKSI)) $(`rab-${k}`).addEventListener('click', fn);
-  $('rekap').addEventListener('click', (e) => { if (e.target.dataset.aksi === 'samakan-ppn') ubahHarga(hargaBertanda(S.proyek, bedaAnggapan(hargaPerlu(S.proyek)).map((h) => h.kunci), WILAYAH_TERMASUK_PPN), t(WILAYAH_TERMASUK_PPN ? 'ppn-dikeluarkan' : 'dipakai-utuh')); });
+  $('rekap').addEventListener('click', (e) => { if (e.target.dataset.aksi === 'samakan-ppn') ubahPpnDaftar(); });
   $('rekap').addEventListener('change', (e) => {
+    if (e.target.dataset.aksi === 'daftar-ppn') { ubahPpnDaftar(e.target.checked); return; }
     if (e.target.id !== 'pajak') return;
     const n = bacaAngka(e.target.value);
     if (n === null || n > 100) { gambarRekap(); pesan(t('angka-salah', { isi: e.target.value }), true); return; }
@@ -499,7 +506,7 @@ export function siapkanRab(S, catat, terunduh) {
     tandaiSendiri(ids) { ubah(() => { for (const b of ids.map(baris)) b.sendiri = true; }); return ''; },
     urungkan: () => AKSI.urung(),
     ubahHarga,
-    ubahJam,
+    ubahJam, ubahPpnDaftar,
     bisaUrung: () => urung.length > 0,
     /** Pakai analisis untuk item yang sedang dicarikan, atau tambahkan sebagai item baru di akhir. */
     pakai(a) {

@@ -4,8 +4,9 @@
 import { BAGIAN, hitung, tanpaPpn } from './harga.js';
 import { EDARAN, lampiranAnalisis } from './bidang.js';
 import { lembarPenafian } from './penafian.js';
-import { UKURAN } from './rab.js';
+import { hargaPerlu, UKURAN } from './rab.js';
 import { sumberResmi } from './rujukan.js';
+import { bedaSetelan } from './wilayah.js';
 
 const g = (gaya, v = null, f) => ({ g: gaya, v, f });
 const kepala = (...nama) => nama.map((n) => g('kepala', n));
@@ -132,6 +133,8 @@ export function susunHasil(proyek, hasil, info) {
     ...utama.map((b) => [g('tengah', b.no), g('teks', b.uraian), g('rupiah', b.jumlah, `RAB!F${letakRab.get(b.id)}`)])], r = rekap.length + 1;
   rekap.push([g('grup'), g('grup', 'Jumlah tanpa PPN'), g('grupRupiah', hasil.total, `RAB!F${total}`)], [g('teks'), g('teks', 'Tarif PPN efektif (%)'), g('isianUmum', proyek.pajak)],
     [g('teks'), g('teks', 'PPN'), g('rupiah', hasil.ppn, `ROUND(C${r}*C${r + 1}/100,2)`)], [g('grup'), g('grup', 'Total termasuk PPN'), g('grupRupiah', hasil.akhir, `ROUND(C${r}+C${r + 2},2)`)]);
+  const beda = bedaSetelan(proyek, hargaPerlu(proyek)).length;
+  rekap.push([], [null, g('ket', `Harga daftar Sulawesi Selatan ${proyek.daftarPpn ? 'dianggap sudah termasuk PPN: PPN dikeluarkan dulu dari bahan dan sewa alat' : 'dianggap belum termasuk PPN: dipakai utuh'}${beda ? `, kecuali ${beda} harga yang ditandai berbeda` : ''}. Tanda tiap harga ada di sheet Harga Dasar.`)]);
   if (item.length) rekap.push([], [null, g('ket', 'Item yang belum lengkap dan belum ikut dijumlahkan'), g('umum', hasil.belum, `ROWS(RAB!F${RAB0}:F${total - 1})-COUNT(RAB!F${RAB0}:F${total - 1})`)]);
 
   return [

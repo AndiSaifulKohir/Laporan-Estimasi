@@ -122,23 +122,33 @@ export function usulkanHarga(wilayah, { bagian, nama, satuan }, zona, jam = JAM_
 }
 const teksPenunjuk = (x, m) => x.replace(/\$(\d)/g, (_, i) => teksDaftar(m[Number(i)]));
 
-/**
- * Apakah harga bahan dan sewa alat dari daftar wilayah dianggap sudah termasuk PPN? Pergub Pasal 3 ayat (2) menambahkan "pajak" tanpa menyebut jenisnya.
- * Keputusan pemilik (26-12-2026): dianggap BELUM, jadi harganya dipakai utuh dan PPN hanya ditambahkan di rekap.
- * Bila berubah menjadi `true`: tanda harga baru dan tombol di rekap ikut berbalik; sesuaikan `wilayah-ingat`, `p-3-isi`, `penafian.js`, README, dan SPESIFIKASI.
- */
-export const WILAYAH_TERMASUK_PPN = false;
 /** Bagian yang bisa memuat PPN; upah tidak, karena upah pekerja bukan objek PPN. */
 export const kenaPpn = (bagian) => bagian === 'B' || bagian === 'P';
 
-/** Harga daftar wilayah yang tandanya berbeda dari anggapan sekarang, misalnya dari proyek lama. Totalnya tidak diubah sebelum pengguna memutuskan. @param perlu hasil hargaPerlu */
-export const bedaAnggapan = (perlu) => perlu.filter((h) => h.data && kenaPpn(h.bagian) && /^Pergub Sulsel /.test(h.data.sumber) && Boolean(h.data.ppn) !== WILAYAH_TERMASUK_PPN);
+/** Harga dari daftar wilayah, bukan yang diketik atau dari pemasok. */
+const dariDaftar = (d) => !d.ketik && /^Pergub Sulsel /.test(d.sumber);
+/** Harga daftar wilayah untuk bahan dan sewa alat. Harga yang tidak lagi dipakai RAB tidak punya bagian; upahnya dikenali dari satuan orang. */
+function hargaBisaPpn(harga, perlu) {
+  const bagian = new Map(perlu.map((h) => [h.kunci, h.bagian]));
+  return Object.keys(harga).filter((k) => dariDaftar(harga[k]) && (bagian.has(k) ? kenaPpn(bagian.get(k)) : !harga[k].harian && !/^(oh|oj)$/i.test(harga[k].satuan)));
+}
+/** Harga daftar yang dipakai RAB tetapi tandanya berbeda dari setelan proyek (`daftarPpn`), misalnya dari proyek lama. @param perlu hasil hargaPerlu */
+export const bedaSetelan = (proyek, perlu) => { const bisa = new Set(hargaBisaPpn(proyek.harga, perlu)); return perlu.filter((h) => bisa.has(h.kunci) && Boolean(h.data.ppn) !== proyek.daftarPpn); };
+/**
+ * Samakan tanda PPN harga daftar wilayah dengan setelan proyek; harga ketikan dan pemasok tidak disentuh.
+ * @param lama harga sebelumnya: hanya harga daftar yang baru masuk yang disamakan. Tanpa itu, semuanya.
+ */
+export function samakanPpn(harga, perlu, daftarPpn, lama = null) {
+  const ubah = hargaBisaPpn(harga, perlu).filter((k) => harga[k].ppn !== daftarPpn && (!lama || lama[k]?.sumber !== harga[k].sumber));
+  return ubah.length ? { ...harga, ...Object.fromEntries(ubah.map((k) => [k, { ...harga[k], ppn: daftarPpn }])) } : harga;
+}
 
-/** Isi harga proyek dari satu calon; asalnya memuat halaman, baris daftar, dan hitungan satuannya. */
-export function jadikanHarga(wilayah, { bagian, nama, satuan }, c) {
+/** @param daftarPpn setelan proyek: harga daftar sudah termasuk PPN
+ * Isi harga proyek dari satu calon; asalnya memuat halaman, baris daftar, dan hitungan satuannya. */
+export function jadikanHarga(wilayah, { bagian, nama, satuan }, c, daftarPpn = false) {
   const angka = (x) => x.toLocaleString('id-ID', { maximumFractionDigits: 3 });
   const harian = c.alasan.includes('jam');
   const hitungan = harian ? tulisJam(c.bagi) : c.bagi === 1 ? '' : c.bagi < 1 ? ` × ${angka(1 / c.bagi)}` : ` ÷ ${angka(c.bagi)}`;
   const asal = `${wilayah.sumber}, hal. PDF ${c.hal}: ${[c.baris[1], c.baris[2]].filter(Boolean).join(', ')}`, ekor = `, Rp${angka(c.asli)}/${c.baris[3]}${hitungan}`;
-  return { nama, satuan, harga: c.harga, ...(harian ? { harian: c.asli } : {}), sumber: asal.slice(0, 200 - ekor.length) + ekor, tanggal: wilayah.tanggal, wilayah: `${wilayah.wilayah}, ${c.zona ? `Zona ${c.zona}` : 'tanpa zona'}`, ketik: false, ...(kenaPpn(bagian) ? { ppn: WILAYAH_TERMASUK_PPN } : {}) };
+  return { nama, satuan, harga: c.harga, ...(harian ? { harian: c.asli } : {}), sumber: asal.slice(0, 200 - ekor.length) + ekor, tanggal: wilayah.tanggal, wilayah: `${wilayah.wilayah}, ${c.zona ? `Zona ${c.zona}` : 'tanpa zona'}`, ketik: false, ...(kenaPpn(bagian) ? { ppn: daftarPpn } : {}) };
 }

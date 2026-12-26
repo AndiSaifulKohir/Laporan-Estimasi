@@ -9,8 +9,8 @@ export const ketikan = (d) => d.ketik ?? !dariDaftar(d);
 /** Harga baru dari berkas proyek atau tempelan: kunci → harga. */
 export const dariHarga = (harga) => (h) => (Object.hasOwn(harga, h.kunci) ? { calon: [harga[h.kunci]], pasti: true } : { calon: [], pasti: false });
 /** Harga baru dari daftar wilayah. Baris daftar yang dulu sudah dipilih pengguna dipakai lagi di zona yang baru. */
-export const dariWilayah = (wilayah, zona, jam) => (h) => {
-  const u = usulkanHarga(wilayah, h, zona, jam), calon = u.calon.map((c) => jadikanHarga(wilayah, h, c));
+export const dariWilayah = (wilayah, zona, jam, daftarPpn = false) => (h) => {
+  const u = usulkanHarga(wilayah, h, zona, jam), calon = u.calon.map((c) => jadikanHarga(wilayah, h, c, daftarPpn));
   const asal = (d) => /: (.+), Rp[^,]*(?:,\d+)?\/[^/]*$/.exec(d.sumber)?.[1], lama = h.data && dariDaftar(h.data) ? asal(h.data) : null, i = lama ? calon.findIndex((c) => asal(c) === lama) : -1;
   return i > 0 ? { calon: [calon[i], ...calon.filter((_, j) => j !== i)], pasti: true } : { calon, pasti: i === 0 || u.status === 'pasti' };
 };

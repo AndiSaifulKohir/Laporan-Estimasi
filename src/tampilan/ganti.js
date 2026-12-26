@@ -23,7 +23,7 @@ export function bukaGanti(S, terapkan) {
     } });
     gagal('');
     isi.replaceChildren(el('p', {}, t('ganti-harga-ket')),
-      el('section', {}, el('h3', {}, t('ganti-wilayah')), daftar ? el('p', { class: 'aksi' }, zona, el('button', { type: 'button', class: 'tombol', onclick: () => { const z = Number(zona.value); banding(`${daftar.sumber}, ${t('zona', { n: z })}`, dariWilayah(daftar, z, S.proyek.jam), () => gantiZona(z)); } }, t('bandingkan'))) : el('p', {}, t('wilayah-gagal'))),
+      el('section', {}, el('h3', {}, t('ganti-wilayah')), daftar ? el('p', { class: 'aksi' }, zona, el('button', { type: 'button', class: 'tombol', onclick: () => { const z = Number(zona.value); banding(`${daftar.sumber}, ${t('zona', { n: z })}`, dariWilayah(daftar, z, S.proyek.jam, S.proyek.daftarPpn), () => gantiZona(z)); } }, t('bandingkan'))) : el('p', {}, t('wilayah-gagal'))),
       el('section', {}, el('h3', {}, t('harga-dari-proyek')), el('label', { class: 'tombol' }, el('span', {}, t('pilih-berkas')), berkas)),
       el('section', {}, el('h3', {}, t('harga-dari-excel')), el('p', {}, t('tempel-ket')), kotak, el('label', { class: 'sumber-cepat' }, t('nama-sumber'), asal), el('label', { class: 'centang' }, ppn, ` ${t('tempel-ppn')}`),
         el('button', { type: 'button', class: 'tombol', onclick: () => {

@@ -48,6 +48,6 @@ test('berkas proyek: berkas lain, rusak, atau versi baru ditolak', () => {
   const b = buatBerkas({ ...proyekBaru('2026-01-02'), harga: lengkap }, '2026-01-02T03:04:05.000Z');
   assert.throws(() => bacaBerkas({}), /bukan-proyek/);
   assert.throws(() => bacaBerkas(null), /bukan-proyek/);
-  assert.throws(() => bacaBerkas({ ...b, versi: 7 }), /versi-baru/);
+  assert.throws(() => bacaBerkas({ ...b, versi: 8 }), /versi-baru/);
   for (const x of [{ persen: 50 }, { harga: [{ nama: 'a', satuan: 'kg', harga: -1 }] }, { harga: [null] }, { harga: 'x' }, { nama: 5 }]) assert.throws(() => bacaBerkas({ ...b, ...x }), /berkas-rusak/);
 });
