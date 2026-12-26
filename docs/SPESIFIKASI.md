@@ -86,9 +86,9 @@ Aturannya:
 
 ## PPN
 - Harga dasar bertanda "Termasuk PPN" masuk analisis sebesar harga ÷ (1 + tarif). PPN dihitung sekali di rekap. Tarif 0%: harga dipakai utuh.
-- Asumsi: pajak di daftar wilayah dianggap PPN untuk bahan dan sewa alat, tidak untuk upah. Tandanya bisa diubah per harga.
+- Asumsi: harga daftar wilayah dianggap belum termasuk PPN dan dipakai utuh (`WILAYAH_TERMASUK_PPN` di `src/inti/wilayah.js`). Tandanya bisa diubah per harga untuk bahan dan sewa alat.
 - Tarif awal 11% = 12% × 11/12 (PMK 131/2024); bisa diganti.
-- Harga daftar dari berkas lama tidak bertanda, jadi totalnya tetap sampai pengguna memutuskan.
+- Proyek lama yang harga daftarnya bertanda "Termasuk PPN" totalnya tetap; rekap menawarkan tombol untuk memakainya utuh, dan bisa diurungkan.
 
 ## Pembandingan dengan RAB contoh
 Satu RAB publik (69 item, 14 judul) disusun ulang dengan inti aplikasi di luar repo. Dari 46 item yang perhitungannya tertulis, 44 volumenya sama (selisih paling banyak 0,005). Dua lainnya berbeda di dokumen itu sendiri. Setelah keduanya disamakan, jumlah akhirnya berselisih di bawah Rp3.000 dari Rp548,7 juta, karena pembulatan volume.

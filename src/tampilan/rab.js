@@ -16,7 +16,8 @@ import { $, el, samakan, unduh } from './elemen.js';
 import { infoBerkas } from './info.js';
 import { siapkanImpor } from './impor.js';
 import { angka, jumlah, rupiah, t } from './teks.js';
-import { belumDitentukan, gantiZona, hargaBersumber, hargaBertanda, hargaDiketik, hargaPasti, hargaUsulan, muatWilayah, selAsal, selHarga, susunBilah } from './wilayah.js';
+import { bedaAnggapan, WILAYAH_TERMASUK_PPN } from '../inti/wilayah.js';
+import { gantiZona, hargaBersumber, hargaBertanda, hargaDiketik, hargaPasti, hargaUsulan, muatWilayah, selAsal, selHarga, susunBilah } from './wilayah.js';
 
 const LANGKAH_URUNG = 100, BARIS_MAKS = 3000, HITUNG_MAKS = 500, KOLOM = ['uraian', 'satuan', 'volume', 'harga'];
 const TIPE_XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
@@ -346,7 +347,7 @@ export function siapkanRab(S, catat, terunduh) {
     el('tbody', {}, hasil.baris.map((b) => (b.jenis !== 'item' ? barisRab(b) : b.id === rinci ? [barisRab(b), barisRinci(b)] : b.id === rinciHarga ? [barisRab(b), barisRinciHarga(b)] : barisRab(b))))));
 
   function gambarRekap() {
-    const utama = hasil.baris.filter((b) => b.jenis === 'judul' && b.tingkat === 0), manual = hasil.baris.filter((b) => b.sendiri && !b.ahsp).length, cocokkan = belumCocok(rab()).reduce((n, k) => n + k.id.length, 0), kena = hargaPerlu(S.proyek).filter((h) => h.data?.ppn).length, ganda = S.proyek.pajak > 0 ? belumDitentukan(S.proyek).length : 0;
+    const utama = hasil.baris.filter((b) => b.jenis === 'judul' && b.tingkat === 0), manual = hasil.baris.filter((b) => b.sendiri && !b.ahsp).length, cocokkan = belumCocok(rab()).reduce((n, k) => n + k.id.length, 0), kena = hargaPerlu(S.proyek).filter((h) => h.data?.ppn).length, beda = S.proyek.pajak > 0 ? bedaAnggapan(hargaPerlu(S.proyek)).length : 0;
     const satu = (nama, nilai, kelas) => el('div', { class: kelas }, el('dt', {}, nama), el('dd', {}, nilai));
     samakan($('rekap'), el('div', {}, el('h2', {}, t('rekap')), el('dl', { class: 'jumlahan' },
       utama.map((b) => satu(`${b.no}. ${b.uraian || t('tanpa-uraian')}`, rupiah(b.jumlah))), satu(t('jumlah-tanpa-ppn'), rupiah(hasil.total)),
@@ -355,7 +356,7 @@ export function siapkanRab(S, catat, terunduh) {
     el('p', { class: 'pengantar' }, t('ppn-ket')),
     hasil.belum ? el('p', { class: 'beri-tahu perlu', id: 'belum' }, t('belum-lengkap', { n: jumlah(hasil.belum) })) : '',
     kena ? el('p', { class: 'pengantar', id: 'ppn-keluar' }, t(S.proyek.pajak > 0 ? 'ppn-keluar' : 'ppn-nol', { n: jumlah(kena) })) : '',
-    ganda ? el('p', { class: 'beri-tahu perlu', id: 'pajak-ganda' }, t('pajak-ganda', { n: jumlah(ganda) }), ' ', el('button', { type: 'button', class: 'tombol', 'data-aksi': 'keluarkan-ppn' }, t('keluarkan-ppn'))) : '',
+    beda ? el('p', { class: 'beri-tahu perlu', id: 'beda-ppn' }, t(WILAYAH_TERMASUK_PPN ? 'pajak-ganda' : 'ppn-lama', { n: jumlah(beda) }), ' ', el('button', { type: 'button', class: 'tombol', 'data-aksi': 'samakan-ppn' }, t(WILAYAH_TERMASUK_PPN ? 'keluarkan-ppn' : 'pakai-utuh'))) : '',
     cocokkan ? el('p', { class: 'deret-tombol' }, el('a', { class: 'tombol utama', id: 'ke-cocokkan', href: '#/cocokkan' }, t('ke-cocokkan', { n: jumlah(cocokkan) }))) : '',
     manual ? el('p', { class: 'beri-tahu' }, t('manual', { n: jumlah(manual) }), S.proyek.pajak > 0 ? ` ${t('manual-ppn')}` : '') : ''));
   }
@@ -457,7 +458,7 @@ export function siapkanRab(S, catat, terunduh) {
     gambarAlat();
   });
   for (const [k, fn] of Object.entries(AKSI)) $(`rab-${k}`).addEventListener('click', fn);
-  $('rekap').addEventListener('click', (e) => { if (e.target.dataset.aksi === 'keluarkan-ppn') ubahHarga(hargaBertanda(S.proyek, belumDitentukan(S.proyek).map((h) => h.kunci), true), t('ppn-dikeluarkan')); });
+  $('rekap').addEventListener('click', (e) => { if (e.target.dataset.aksi === 'samakan-ppn') ubahHarga(hargaBertanda(S.proyek, bedaAnggapan(hargaPerlu(S.proyek)).map((h) => h.kunci), WILAYAH_TERMASUK_PPN), t(WILAYAH_TERMASUK_PPN ? 'ppn-dikeluarkan' : 'dipakai-utuh')); });
   $('rekap').addEventListener('change', (e) => {
     if (e.target.id !== 'pajak') return;
     const n = bacaAngka(e.target.value);

@@ -6,7 +6,7 @@ import { bandingkan, dariHarga, dariWilayah, terapkanGanti } from '../src/inti/g
 import { hitung } from '../src/inti/harga.js';
 import { bacaBerkas, buatBerkas, proyekBaru, salinAhsp } from '../src/inti/proyek.js';
 import { hargaPerlu, hitungRab, itemBaru } from '../src/inti/rab.js';
-import { siapkanWilayah } from '../src/inti/wilayah.js';
+import { bedaAnggapan, siapkanWilayah } from '../src/inti/wilayah.js';
 
 const wilayah = siapkanWilayah(JSON.parse(readFileSync(new URL('../data/harga-sulsel-2026.json', import.meta.url))));
 const KODE = 'x', h = (nama, satuan, harga, lain) => ({ nama, satuan, harga, sumber: 'Toko', tanggal: '', wilayah: '', ...lain });
@@ -46,4 +46,11 @@ test('ganti zona: yang meragukan tidak dicentang; pilihan pengguna diikuti ke zo
   assert.equal(bandingkan(hargaPerlu(p), dariWilayah(wilayah, 1)).sama, 1);
   const dua = bandingkan(hargaPerlu(p), dariWilayah(wilayah, 2)).ganti.find((g) => g.h.nama === 'Semen Portland');
   assert.ok(dua.pilih && /Zona 2/.test(dua.calon[0].wilayah), JSON.stringify(dua.calon[0]));
+});
+
+test('hanya harga daftar wilayah bertanda PPN yang ditawarkan untuk dipakai utuh', () => {
+  const p = contoh({ 'pekerja|oh': h('Pekerja', 'OH', 1, { sumber: 'Pergub Sulsel 10/2025' }), 'semen portland|kg': h('Semen Portland', 'kg', 1110, { sumber: 'Pergub Sulsel 10/2025', ppn: true }), 'pasir ajaib|m3': h('Pasir ajaib', 'm3', 1, { ppn: true }) });
+  assert.deepEqual(bedaAnggapan(hargaPerlu(p)).map((x) => x.nama), ['Semen Portland']);
+  p.harga['semen portland|kg'].ppn = undefined;
+  assert.deepEqual(bedaAnggapan(hargaPerlu(p)), [], 'berkas tanpa tanda memang dipakai utuh');
 });

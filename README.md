@@ -19,7 +19,7 @@ Di layar **Harga dasar**: centang **Termasuk PPN** bila harganya sudah memuat PP
 ## Penting sebelum dipakai
 - **Alat bantu, bukan dokumen resmi.** Dibuat sendiri oleh Andi Saiful Kohir; bukan produk Kementerian Pekerjaan Umum atau pemerintah daerah, dan tidak diperiksa atau disahkan oleh mereka.
 - **Dokumen resmi yang berlaku.** AHSP dan harga disalin dari PDF resmi dengan bantuan program, jadi bisa ada yang salah baca. Bila berbeda, ikuti dokumen aslinya.
-- **Harga wilayah bukan harga pasar.** Harga Sulawesi Selatan adalah harga tertinggi tahun 2026. Pajak di dalamnya dianggap PPN untuk bahan dan alat; peraturannya tidak menyebut jenis pajaknya.
+- **Harga wilayah bukan harga pasar.** Harga Sulawesi Selatan adalah harga tertinggi tahun 2026. Harganya dipakai utuh dan dianggap belum termasuk PPN. Peraturannya menyebut pajak tanpa jenisnya; bila itu PPN, PPN bahan dan alat terhitung dua kali.
 - **Keputusan akhir di tangan pemakai.** Periksa lingkup pekerjaan, satuan, volume, dan harga sebelum RAB dipakai untuk penawaran, kontrak, atau pembayaran.
 - **Tanpa jaminan.** Sejauh diizinkan hukum, pembuatnya tidak menanggung kerugian yang timbul dari pemakaian aplikasi atau hasilnya. Lihat juga [LICENSE](LICENSE).
 

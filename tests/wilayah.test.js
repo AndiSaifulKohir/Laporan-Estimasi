@@ -47,8 +47,8 @@ test('sewa per hari tidak diisi dari harga per jam', () => {
 });
 test('asal harga menyebut halaman, zona, dan hitungannya, dan muat di berkas proyek', () => {
   const h = jadikanHarga(wilayah, { bagian: 'B', nama: 'Semen Portland', satuan: 'kg' }, usul('B', 'Semen Portland', 'kg').calon[0]);
-  assert.deepEqual(h, { nama: 'Semen Portland', satuan: 'kg', harga: 1897.5, sumber: 'Pergub Sulsel 10/2025, SSH 2026, hal. PDF 38: Semen, Berat 40 Kg, Rp75.900/Zak ÷ 40', tanggal: '2025-06-30', wilayah: 'Sulawesi Selatan, Zona 1', ketik: false, ppn: true });
-  assert.equal(jadikanHarga(wilayah, { bagian: 'T', nama: 'Pekerja', satuan: 'OH' }, usul('T', 'Pekerja', 'OH').calon[0]).ppn, undefined, 'upah tidak dianggap memuat PPN');
+  assert.deepEqual(h, { nama: 'Semen Portland', satuan: 'kg', harga: 1897.5, sumber: 'Pergub Sulsel 10/2025, SSH 2026, hal. PDF 38: Semen, Berat 40 Kg, Rp75.900/Zak ÷ 40', tanggal: '2025-06-30', wilayah: 'Sulawesi Selatan, Zona 1', ketik: false, ppn: false }, 'harga daftar dianggap belum termasuk PPN');
+  assert.equal(jadikanHarga(wilayah, { bagian: 'T', nama: 'Pekerja', satuan: 'OH' }, usul('T', 'Pekerja', 'OH').calon[0]).ppn, undefined, 'upah tidak punya tanda PPN');
   const nama = new Map();
   for (const a of ahsp.analisis) for (const b of hitung(a, {}, 10).baris) if (b.kunci) nama.set(b.kunci, { bagian: b.bagian, nama: b.namaHarga, satuan: b.satuan });
   let pasti = 0;

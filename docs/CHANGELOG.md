@@ -1,6 +1,7 @@
 # Changelog
 
 ## Belum dirilis
+- Harga daftar Sulawesi Selatan dianggap belum termasuk PPN: dipakai utuh, dan PPN ditambahkan sekali di rekap. Total proyek lama tidak berubah sampai pengguna menekan "Pakai harga itu utuh" di rekap.
 - Impor: judul yang diberi volume 1 tanpa satuan, seperti di daftar tender, dibaca sebagai judul bila polanya ajek; jumlahnya disebutkan sebelum dimasukkan. Nomor yang ditulis di depan uraian ("A.", "1.", "a.") ikut menentukan tingkat judulnya.
 - Pencocokan: beton, tulangan, dan bekisting dipisah per unsur bangunan yang tertulis di judulnya, sehingga jawaban untuk kolom tidak lagi terpasang di balok, pelat, atau tangga. Kartunya menyebut semua judul yang terkena.
 - Mutu beton yang tertulis dalam MPa menang atas mutu K: "K-300 (f'c 26,4 MPa)" menawarkan 25 dan 28 MPa. Bila tidak ada mutu yang cukup kuat, semuanya ditampilkan.

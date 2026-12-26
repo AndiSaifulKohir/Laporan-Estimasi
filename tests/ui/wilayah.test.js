@@ -123,11 +123,12 @@ test('PPN per harga, hapus semua, dan ganti sumber: semuanya bisa diurungkan', a
   assert.ok(await h.locator('#harga-hapus').isHidden() && await h.locator('#harga-ganti').isHidden());
   await h.locator('#harga-pasti').click();
   await baris('Semen Portland').locator('.pakai').click();
-  assert.match(await baris('Semen Portland').innerText(), /dihitung Rp1\.709,46 tanpa PPN/);
+  assert.doesNotMatch(await baris('Semen Portland').innerText(), /tanpa PPN/, 'harga daftar dipakai utuh');
   assert.equal(await baris('Pekerja').locator('[data-aksi="ppn"]').count(), 0, 'upah tidak punya tanda PPN');
+  await baris('Semen Portland').locator('[data-aksi="ppn"]').check();
+  assert.match(await baris('Semen Portland').innerText(), /dihitung Rp1\.709,46 tanpa PPN/);
   await baris('Semen Portland').locator('[data-aksi="ppn"]').uncheck();
   assert.doesNotMatch(await baris('Semen Portland').innerText(), /tanpa PPN/);
-  await baris('Semen Portland').locator('[data-aksi="ppn"]').check();
   await baris('Mandor').locator('input[data-k="dasar"]').fill('250.000');
   await h.keyboard.press('Tab');
 
@@ -166,17 +167,17 @@ test('PPN per harga, hapus semua, dan ganti sumber: semuanya bisa diurungkan', a
   await tutup();
 });
 
-test('proyek lama: total tetap sampai pengguna mengeluarkan PPN dari harga daftar', async () => {
-  const isi = proyek(), lama = (nama, satuan, harga, sumber) => [`${nama}|${satuan}`.toLowerCase(), { nama, satuan, harga, sumber, tanggal: '', wilayah: '' }];
-  isi.harga = Object.fromEntries([lama('Semen Portland', 'kg', 1897.5, 'Pergub Sulsel 10/2025, SSH 2026')]);
+test('proyek lama: total tetap sampai pengguna memakai harga daftar utuh', async () => {
+  const isi = proyek(), lama = (nama, satuan, harga, sumber, tanda = {}) => [`${nama}|${satuan}`.toLowerCase(), { nama, satuan, harga, sumber, tanggal: '', wilayah: '', ...tanda }];
+  isi.harga = Object.fromEntries([lama('Semen Portland', 'kg', 1897.5, 'Pergub Sulsel 10/2025, SSH 2026', { ppn: true })]);
   const { h, galat, tutup } = await buka(isi, '#/rab');
-  assert.match(await h.locator('#pajak-ganda').innerText(), /^1 harga/);
+  assert.match(await h.locator('#beda-ppn').innerText(), /^1 harga/);
+  assert.match(await h.locator('#ppn-keluar').innerText(), /dari 1 harga/, 'belum berubah diam-diam');
+  await h.locator('#beda-ppn button').click();
+  assert.equal(await h.locator('#beda-ppn').count(), 0);
   assert.equal(await h.locator('#ppn-keluar').count(), 0);
-  await h.locator('#pajak-ganda button').click();
-  assert.equal(await h.locator('#pajak-ganda').count(), 0);
-  assert.match(await h.locator('#ppn-keluar').innerText(), /dari 1 harga/);
   await h.locator('#rab-urung').click();
-  assert.equal(await h.locator('#pajak-ganda').count(), 1);
+  assert.equal(await h.locator('#beda-ppn').count(), 1);
   assert.deepEqual(galat, []);
   await tutup();
 });

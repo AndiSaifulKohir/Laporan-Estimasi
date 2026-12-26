@@ -49,8 +49,6 @@ export function hargaBersumber(proyek) {
 }
 /** Tandai harga sudah termasuk PPN atau tidak. */
 export const hargaBertanda = (proyek, kunci, ppn) => ({ ...proyek.harga, ...Object.fromEntries(kunci.map((k) => [k, { ...proyek.harga[k], ppn }])) });
-/** Harga daftar wilayah dari proyek lama yang belum pernah ditandai; totalnya tidak diubah sebelum pengguna memutuskan. */
-export const belumDitentukan = (proyek) => hargaPerlu(proyek).filter((h) => h.data && h.data.ppn === undefined && kenaPpn(h.bagian) && /^Pergub Sulsel /.test(h.data.sumber));
 /** Harga dari usulan ke-i untuk satu harga dasar. */
 export const hargaUsulan = (proyek, h, i) => ({ ...proyek.harga, [h.kunci]: jadikanHarga(wilayah, h, usulan(h, proyek.jam).calon[i]) });
 /** Semua harga kosong yang nama dan satuannya sama persis dengan daftar. */

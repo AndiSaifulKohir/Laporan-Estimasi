@@ -122,8 +122,17 @@ export function usulkanHarga(wilayah, { bagian, nama, satuan }, zona, jam = JAM_
 }
 const teksPenunjuk = (x, m) => x.replace(/\$(\d)/g, (_, i) => teksDaftar(m[Number(i)]));
 
-/** Pergub Pasal 3 ayat (2) menambahkan "pajak" tanpa menyebut jenisnya. Dianggap PPN untuk bahan dan sewa alat; upah tidak, karena upah pekerja bukan objek PPN. */
+/**
+ * Apakah harga bahan dan sewa alat dari daftar wilayah dianggap sudah termasuk PPN? Pergub Pasal 3 ayat (2) menambahkan "pajak" tanpa menyebut jenisnya.
+ * Keputusan pemilik (26-12-2026): dianggap BELUM, jadi harganya dipakai utuh dan PPN hanya ditambahkan di rekap.
+ * Bila berubah menjadi `true`: tanda harga baru dan tombol di rekap ikut berbalik; sesuaikan `wilayah-ingat`, `p-3-isi`, `penafian.js`, README, dan SPESIFIKASI.
+ */
+export const WILAYAH_TERMASUK_PPN = false;
+/** Bagian yang bisa memuat PPN; upah tidak, karena upah pekerja bukan objek PPN. */
 export const kenaPpn = (bagian) => bagian === 'B' || bagian === 'P';
+
+/** Harga daftar wilayah yang tandanya berbeda dari anggapan sekarang, misalnya dari proyek lama. Totalnya tidak diubah sebelum pengguna memutuskan. @param perlu hasil hargaPerlu */
+export const bedaAnggapan = (perlu) => perlu.filter((h) => h.data && kenaPpn(h.bagian) && /^Pergub Sulsel /.test(h.data.sumber) && Boolean(h.data.ppn) !== WILAYAH_TERMASUK_PPN);
 
 /** Isi harga proyek dari satu calon; asalnya memuat halaman, baris daftar, dan hitungan satuannya. */
 export function jadikanHarga(wilayah, { bagian, nama, satuan }, c) {
@@ -131,5 +140,5 @@ export function jadikanHarga(wilayah, { bagian, nama, satuan }, c) {
   const harian = c.alasan.includes('jam');
   const hitungan = harian ? tulisJam(c.bagi) : c.bagi === 1 ? '' : c.bagi < 1 ? ` × ${angka(1 / c.bagi)}` : ` ÷ ${angka(c.bagi)}`;
   const asal = `${wilayah.sumber}, hal. PDF ${c.hal}: ${[c.baris[1], c.baris[2]].filter(Boolean).join(', ')}`, ekor = `, Rp${angka(c.asli)}/${c.baris[3]}${hitungan}`;
-  return { nama, satuan, harga: c.harga, ...(harian ? { harian: c.asli } : {}), sumber: asal.slice(0, 200 - ekor.length) + ekor, tanggal: wilayah.tanggal, wilayah: `${wilayah.wilayah}, ${c.zona ? `Zona ${c.zona}` : 'tanpa zona'}`, ketik: false, ...(kenaPpn(bagian) ? { ppn: true } : {}) };
+  return { nama, satuan, harga: c.harga, ...(harian ? { harian: c.asli } : {}), sumber: asal.slice(0, 200 - ekor.length) + ekor, tanggal: wilayah.tanggal, wilayah: `${wilayah.wilayah}, ${c.zona ? `Zona ${c.zona}` : 'tanpa zona'}`, ketik: false, ...(kenaPpn(bagian) ? { ppn: WILAYAH_TERMASUK_PPN } : {}) };
 }
