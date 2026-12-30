@@ -5,7 +5,7 @@ export const TEKS_HALAMAN = {
   bahasa: ['Bahasa', 'Language'], tema: ['Ganti tema terang atau gelap', 'Switch light or dark theme'],
   'b-kode-isi': ['Terbuka dengan lisensi AGPL-3.0. Siapa pun boleh memeriksa cara hitungnya, memakai, dan mengembangkannya, asalkan versi yang dibagikan atau dijalankan daring tetap terbuka.', 'Open under the AGPL-3.0 licence. Anyone may check the calculations, use and build on it, as long as versions that are shared or run online stay open.'], 'b-kode-buka': ['Lihat kode di GitHub', 'View the code on GitHub'],
   masukan: ['Kirim masukan', 'Send feedback'],
-  'n-fitur': ['Fitur', 'Features'], 'n-cara': ['Cara memakai', 'How it works'], 'n-batas': ['Cakupan', 'Coverage'], penafian: ['Penting sebelum dipakai', 'Before you rely on it'], hak: ['Lisensi AGPL-3.0.', 'AGPL-3.0 licence.'], 'kode-sumber': ['Kode sumber', 'Source code'],
+  'n-fitur': ['Fitur', 'Features'], riwayat: ['Riwayat versi', 'Version history'], 'n-cara': ['Cara memakai', 'How it works'], 'n-batas': ['Cakupan', 'Coverage'], penafian: ['Penting sebelum dipakai', 'Before you rely on it'], hak: ['Lisensi AGPL-3.0.', 'AGPL-3.0 licence.'], 'kode-sumber': ['Kode sumber', 'Source code'],
   'ke-app': ['Kembali ke app.asaiko.work', 'Back to app.asaiko.work'],
 
   'h-atas': ['RAB, backup volume, dan AHSP', 'Cost plan, volume backup, and AHSP'],

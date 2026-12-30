@@ -1,6 +1,7 @@
 # Changelog
 
 ## Belum dirilis
+- **Riwayat versi** di `/estimate/changelog/` (ID | EN), ditautkan dari kaki halaman. Berkasnya `public/changelog/`; versi baru perlu entri baru di sana.
 - **Setelan PPN harga daftar** per proyek, di rekap dan di Harga dasar: semua harga daftar Sulawesi Selatan dianggap sudah atau belum termasuk PPN, termasuk yang diisi kemudian. Harga ketikan dan pemasok tidak ikut. Setelannya tertulis di sheet Rekap. Berkas proyek versi 7; versi 1 sampai 6 tetap bisa dibuka.
 - Harga daftar Sulawesi Selatan awalnya dianggap belum termasuk PPN: dipakai utuh, dan PPN ditambahkan sekali di rekap. Total proyek lama tidak berubah sampai pengguna menyamakan harganya dengan setelan.
 - Impor: judul yang diberi volume 1 tanpa satuan, seperti di daftar tender, dibaca sebagai judul bila polanya ajek; jumlahnya disebutkan sebelum dimasukkan. Nomor yang ditulis di depan uraian ("A.", "1.", "a.") ikut menentukan tingkat judulnya.
