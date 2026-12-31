@@ -14,13 +14,15 @@
  *     Aplikasi TIDAK ikut di-deploy; deploy tetap manual.
  *   - Dasarnya selalu versi development; commit pertama main masih memuat 0.1.0 dari sebelum aturan ini.
  *   - Tag git tidak dibuat dan tidak dibaca. Bila perlu, pemilik membuatnya sendiri di GitHub.
+ *   - Setiap versi baru wajib punya entri di public/changelog/index.html. Commit, merge, dan rilis berhenti
+ *     bila entrinya belum ada (hook pre-commit dan pre-merge-commit, serta perintah rilis).
  *
  * Pemakaian (dari akar repo):
  *   npm run versi -- pasang       aktifkan hook (git config core.hooksPath .githooks), sekali per clone
  *   npm run versi -- status       versi main & development, merge ke main berikutnya
  *   npm run versi -- rilis        rilis development ke main
  *                                 opsi: --coba (tampilkan rencana saja), --tanpa-push
- *   node scripts/versi.cjs pre-commit | post-merge   dipanggil hook; tidak perlu dijalankan manual
+ *   node scripts/versi.cjs pre-commit | pre-merge-commit | post-merge   dipanggil hook; tidak perlu dijalankan manual
  *
  * Lewati kenaikan patch untuk satu commit:  LP_TANPA_VERSI=1 git commit ...
  */
@@ -35,6 +37,7 @@ const REMOTE = "origin";
 const PACKAGE = "package.json";
 const LOCK = "package-lock.json";
 const CHANGELOG = "docs/CHANGELOG.md";
+const RIWAYAT = "public/changelog/index.html";
 const STABLE_RE = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 
 /* ---------- fungsi murni ---------- */
@@ -70,6 +73,15 @@ function setVersion(text, name, v) {
     return text.includes("\r\n") ? out.replace(/\n/g, "\r\n") : out;
 }
 
+/** Riwayat versi (HTML) memuat v, sebagai entri sendiri atau di dalam rentang "1.2.3–1.2.5"? */
+function adaRiwayat(html, v) {
+    return [...html.matchAll(/<h3>(\d+)\.(\d+)\.(\d+)(?:–(\d+)\.(\d+)\.(\d+))?<\/h3>/g)].some((m) => {
+        const awal = m.slice(1, 4).map(Number);
+        const akhir = m[4] === undefined ? awal : m.slice(4, 7).map(Number);
+        return cmpVersion(awal, v) <= 0 && cmpVersion(v, akhir) <= 0;
+    });
+}
+
 /** Judul "## Belum dirilis ..." -> "## X.Y.Z (tanggal)" dan bagian "## Belum dirilis" baru yang kosong di atasnya. */
 function releaseChangelog(text, versi, tanggal) {
     const eol = text.includes("\r\n") ? "\r\n" : "\n";
@@ -102,6 +114,33 @@ function mainRef(root) { return refExists(root, `refs/heads/${MAIN}`) ? MAIN : `
 function refExists(root, ref) { return git(root, ["rev-parse", "--verify", "-q", ref], { allowFail: true }).code === 0; }
 function hasRemote(root) { return git(root, ["remote", "get-url", REMOTE], { allowFail: true }).code === 0; }
 
+/* ---------- riwayat versi: setiap versi baru wajib punya entri ---------- */
+
+/** Pesan bila riwayat versi di rev ("" = index) belum memuat v; "" bila sudah. */
+function kurangRiwayat(root, v, rev) {
+    const r = git(root, ["show", `${rev}:${RIWAYAT}`], { raw: true, allowFail: true });
+    if (r.code === 0 && adaRiwayat(r.out, v)) return "";
+    return [
+        `Riwayat versi belum memuat ${fmt(v)}. Tambah entri ID + EN di ${RIWAYAT}, misalnya:`,
+        `  <li><h3>${fmt(v)}</h3><div><p lang="id">...</p><p lang="en">...</p></div></li>`,
+        "Perubahan kecil cukup satu baris \"di balik layar\" (class=\"versi-dalam\").",
+    ].join("\n");
+}
+function wajibRiwayat(root, v) {
+    const kurang = kurangRiwayat(root, v, "");
+    if (kurang) throw new Error(`${kurang}\nLalu git add ${RIWAYAT} dan ulangi git commit.`);
+}
+
+/** Merge tanpa konflik tidak melewati pre-commit: periksa sebelum commit merge dibuat. */
+function preMergeCommit(root, env = process.env) {
+    if (env.LP_TANPA_VERSI === "1" || env.LP_RILIS === "1") return { skip: "dilewati (variabel lingkungan)" };
+    if (currentBranch(root) !== DEV) return { skip: `bukan branch ${DEV}` };
+    // MERGE_HEAD belum ditulis pada tahap ini; git memberi induk lain lewat GITHEAD_<hash>.
+    const induk = ["HEAD"].concat(Object.keys(env).filter((k) => /^GITHEAD_[0-9a-f]+$/i.test(k)).map((k) => k.slice(8).toLowerCase()));
+    wajibRiwayat(root, bumpPatch(induk.map((rev) => versionAt(root, rev)).sort(cmpVersion).pop()));
+    return {};
+}
+
 /* ---------- pre-commit: patch naik di development ---------- */
 
 /** Tulis versi ke index dan working tree. */
@@ -131,6 +170,7 @@ function preCommit(root, env = process.env) {
     // Versi yang sengaja di-stage lebih tinggi (mis. penyesuaian manual) dipakai apa adanya.
     const stagedVersion = readVersion(git(root, ["show", `:${PACKAGE}`]).out);
     if (cmpVersion(stagedVersion, baru) > 0) baru = stagedVersion;
+    wajibRiwayat(root, baru);
     pasangVersi(root, baru);
     return { versi: fmt(baru) };
 }
@@ -194,7 +234,10 @@ function rilis(root, opts = {}) {
 
     const langkah = push ? 5 : 4;
     log(`Rilis: ${MAIN} v${fmt(vMain)} -> ${label}  (${DEV} sekarang v${fmt(vDev)})${push ? "" : "  [tanpa push]"}`);
+    const kurang = kurangRiwayat(root, baru, "HEAD");
+    if (opts.coba && kurang) log(kurang);
     if (opts.coba) { log("--coba: tidak ada yang diubah."); return { versi, coba: true }; }
+    if (kurang) throw new Error(`${kurang}\nCommit entri itu di ${DEV}, lalu ulangi rilis (tidak ada yang diubah).`);
 
     log(`1/${langkah} Menjalankan tes…`);
     if (!runTests(root)) throw new Error("Tes gagal; rilis dibatalkan (tidak ada yang diubah).");
@@ -258,6 +301,7 @@ function main(argv) {
     const cmd = argv[0];
     try {
         const root = repoRoot();
+        if (cmd === "pre-merge-commit") { preMergeCommit(root); return 0; }
         if (cmd === "pre-commit" || cmd === "post-merge") {
             const r = cmd === "pre-commit" ? preCommit(root) : postMerge(root);
             if (r.versi) console.log(`[versi] versi -> ${r.versi}`);
@@ -278,8 +322,8 @@ function main(argv) {
 }
 
 module.exports = {
-    parseStable, fmt, bumpPatch, nextMinor, cmpVersion, readVersion, setVersion, releaseChangelog,
-    preCommit, postMerge, rilis, pasang, status,
+    parseStable, fmt, bumpPatch, nextMinor, cmpVersion, readVersion, setVersion, releaseChangelog, adaRiwayat,
+    preCommit, preMergeCommit, postMerge, rilis, pasang, status,
 };
 
 if (require.main === module) process.exit(main(process.argv.slice(2)));

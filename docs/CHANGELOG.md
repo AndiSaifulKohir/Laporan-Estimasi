@@ -1,6 +1,7 @@
 # Changelog
 
 ## Belum dirilis
+- **Riwayat versi wajib diisi**: commit dan merge di `development` serta `npm run versi -- rilis` berhenti bila `public/changelog/index.html` belum memuat versi barunya, dengan petunjuk entri yang perlu ditambah.
 - **Riwayat versi** di `/estimate/changelog/` (ID | EN), ditautkan dari kaki halaman. Berkasnya `public/changelog/`; versi baru perlu entri baru di sana.
 - **Setelan PPN harga daftar** per proyek, di rekap dan di Harga dasar: semua harga daftar Sulawesi Selatan dianggap sudah atau belum termasuk PPN, termasuk yang diisi kemudian. Harga ketikan dan pemasok tidak ikut. Setelannya tertulis di sheet Rekap. Berkas proyek versi 7; versi 1 sampai 6 tetap bisa dibuka.
 - Harga daftar Sulawesi Selatan awalnya dianggap belum termasuk PPN: dipakai utuh, dan PPN ditambahkan sekali di rekap. Total proyek lama tidak berubah sampai pengguna menyamakan harganya dengan setelan.

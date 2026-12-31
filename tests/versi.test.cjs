@@ -16,6 +16,9 @@ const LOCK = `${JSON.stringify({
     packages: { "": { name: "contoh", version: "0.3.0" }, "node_modules/x": { version: "1.2.3" } },
 }, null, 2)}\n`;
 const CHL = "# Changelog\r\n\r\n## Belum dirilis\r\n- fitur baru\r\n\r\n## 0.3.0 (2026-11-15)\r\n- lama\r\n";
+// Halaman contoh: rentangnya mencakup semua versi, kecuali di tes riwayat.
+const RIWAYAT = "public/changelog/index.html";
+const HAL = (versi) => `<li><h3>${versi}</h3></li>\n`;
 
 function git(cwd, args, env) {
     const r = spawnSync("git", args, { cwd, encoding: "utf8", env: { ...process.env, ...(env || {}) } });
@@ -53,10 +56,12 @@ function fixture(t) {
     write(dir, "package.json", PKG);
     write(dir, "package-lock.json", LOCK);
     write(dir, "docs/CHANGELOG.md", CHL);
+    write(dir, RIWAYAT, HAL("0.0.0–99.0.0"));
     write(dir, "scripts/versi.cjs", read(ROOT, "scripts/versi.cjs"));
     write(dir, ".githooks/pre-commit", read(ROOT, ".githooks/pre-commit"));
     write(dir, ".githooks/post-merge", read(ROOT, ".githooks/post-merge"));
-    for (const hook of ["pre-commit", "post-merge"]) fs.chmodSync(path.join(dir, ".githooks", hook), 0o755); // Linux dan macOS mengabaikan hook tanpa izin jalan.
+    write(dir, ".githooks/pre-merge-commit", read(ROOT, ".githooks/pre-merge-commit"));
+    for (const hook of ["pre-commit", "pre-merge-commit", "post-merge"]) fs.chmodSync(path.join(dir, ".githooks", hook), 0o755); // Linux dan macOS mengabaikan hook tanpa izin jalan.
     write(dir, ".gitattributes", read(ROOT, ".gitattributes"));
     git(dir, ["add", "-A"]);
     git(dir, ["commit", "-q", "-m", "awal"]);
@@ -83,7 +88,7 @@ test("repo: package.json punya versi dan perintah, hook LF, CHANGELOG punya bagi
     const pkg = JSON.parse(read(ROOT, "package.json"));
     V.parseStable(pkg.version);
     assert.equal(pkg.scripts.versi, "node scripts/versi.cjs");
-    for (const hook of ["pre-commit", "post-merge"]) assert.ok(!read(ROOT, `.githooks/${hook}`).includes("\r"), `${hook} harus LF`);
+    for (const hook of ["pre-commit", "pre-merge-commit", "post-merge"]) assert.ok(!read(ROOT, `.githooks/${hook}`).includes("\r"), `${hook} harus LF`);
     assert.match(read(ROOT, "docs/CHANGELOG.md"), /^## Belum dirilis/m);
 });
 
@@ -102,6 +107,54 @@ test("fungsi murni: patch/minor, ganti versi package.json & lockfile, judul CHAN
     const c = V.releaseChangelog(CHL, "0.4.0", "2026-11-20");
     assert.ok(c.startsWith("# Changelog\r\n\r\n## Belum dirilis\r\n\r\n## 0.4.0 (2026-11-20)\r\n- fitur baru\r\n"), JSON.stringify(c));
     assert.throws(() => V.releaseChangelog("# x\n", "0.4.0", "d"), /Belum dirilis/);
+});
+
+test("riwayat versi repo memuat versi sekarang", () => {
+    assert.ok(V.adaRiwayat(read(ROOT, RIWAYAT), V.parseStable(JSON.parse(read(ROOT, "package.json")).version)));
+    const html = HAL("1.2.10–1.2.12") + HAL("1.2.9");
+    for (const p of [9, 10, 11, 12]) assert.ok(V.adaRiwayat(html, [1, 2, p]), String(p));
+    for (const p of [1, 8, 13]) assert.ok(!V.adaRiwayat(html, [1, 2, p]), String(p));
+});
+
+test("riwayat: commit, merge, dan rilis berhenti sampai versinya punya entri; tidak ada yang berubah", (t) => {
+    const dir = fixture(t);
+    commitFile(dir, RIWAYAT, HAL("0.3.1"));
+    const tolak = (args) => {
+        const head = git(dir, ["rev-parse", "HEAD"]);
+        assert.throws(() => git(dir, args), /Riwayat versi belum memuat 0\.3\.\d/);
+        assert.equal(git(dir, ["rev-parse", "HEAD"]), head);
+    };
+    write(dir, "a.txt", "a");
+    git(dir, ["add", "a.txt"]);
+    write(dir, RIWAYAT, HAL("0.3.2")); // belum di-stage: tetap ditolak
+    tolak(["commit", "-q", "-m", "a"]);
+    assert.equal(git(dir, ["diff", "--cached", "--name-only"]), "a.txt", "versi tidak ikut di-stage");
+    commitFile(dir, RIWAYAT, HAL("0.3.2"));
+    assert.equal(ver(dir, "HEAD"), "0.3.2");
+
+    git(dir, ["checkout", "-q", "-b", "fitur"]);
+    commitFile(dir, "f.txt", "f");
+    git(dir, ["checkout", "-q", "development"]);
+    commitFile(dir, RIWAYAT, HAL("0.3.3"));
+    tolak(["merge", "-q", "--no-ff", "fitur", "-m", "gabung"]);
+    commitFile(dir, RIWAYAT, HAL("0.3.4")); // menyelesaikan merge yang berhenti
+    assert.equal(ver(dir, "HEAD"), "0.3.4");
+    assert.equal(git(dir, ["rev-list", "--parents", "-n", "1", "HEAD"]).split(" ").length, 3);
+    git(dir, ["checkout", "-q", "-b", "siap"]);
+    commitFile(dir, RIWAYAT, HAL("0.3.5"));
+    git(dir, ["checkout", "-q", "development"]);
+    git(dir, ["merge", "-q", "--no-ff", "siap", "-m", "entri dari cabang"]);
+    assert.equal(ver(dir, "HEAD"), "0.3.5");
+
+    const head = git(dir, ["rev-parse", "HEAD"]);
+    const log = [];
+    V.rilis(dir, { log: (x) => log.push(x), coba: true });
+    assert.match(log.join("\n"), /belum memuat 0\.4\.0/);
+    assert.throws(() => V.rilis(dir, { log: quiet, runTests: () => true }), /belum memuat 0\.4\.0/);
+    assert.equal(git(dir, ["rev-parse", "HEAD"]), head);
+    assert.equal(git(dir, ["status", "--porcelain"]), "");
+    commitFile(dir, RIWAYAT, HAL("0.4.0") + HAL("0.3.6"));
+    assert.equal(V.rilis(dir, { log: quiet, runTests: () => true }).versi, "0.4.0");
 });
 
 test("hook: tiap commit di development naik patch (package.json + lockfile), tree bersih", (t) => {

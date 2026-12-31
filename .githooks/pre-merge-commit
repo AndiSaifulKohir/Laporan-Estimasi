@@ -1,0 +1,3 @@
+#!/bin/sh
+# Tolak merge ke development yang versinya belum tercatat di public/changelog/index.html (lihat scripts/versi.cjs).
+exec node scripts/versi.cjs pre-merge-commit

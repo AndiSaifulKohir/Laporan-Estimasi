@@ -39,7 +39,7 @@ Panduan untuk agen AI (Codex, Claude Code, dll.) yang bekerja di repo ini. Ranca
 - `server/index.js` Worker `app.asaiko.work/estimate`, juga dipakai server lokal; deploy dari `development` atau `main` bersama pemilik (`scripts/periksa-deploy.js` menolak yang belum di-push).
 - `scripts/` build dan server lokal; `server/keamanan.js` header CSP (tanpa skrip atau gaya inline).
 - Catat perubahan di `docs/CHANGELOG.md` bagian "Belum dirilis".
-- Versi naik: tambah entri ID + EN di `public/changelog/index.html` untuk pengguna (tanpa tanggal, nama klien, fitur khusus admin, atau rincian keamanan). Tes `changelog` memeriksa kedua bahasa dan urutan versinya.
+- Versi naik: tambah entri ID + EN di `public/changelog/index.html` untuk pengguna (tanpa tanggal, nama klien, fitur khusus admin, atau rincian keamanan). Tes `changelog` memeriksa kedua bahasa dan urutan versinya. Tanpa entri untuk versi baru, commit dan merge di `development` serta `rilis` berhenti (hook); tulis entrinya di commit yang sama, atau di cabang fitur sebelum merge. Perubahan kecil cukup baris "di balik layar".
 
 ## Perintah
 - `npm test` — wajib lulus sebelum commit. `npm run test:ui` setelah mengubah antarmuka.
